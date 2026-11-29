@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {Plus,MapPin,QrCode,Boxes,Layers,Wrench,RotateCcw} from 'lucide-react'
-import {Card,Badge,Btn,SearchBox,Tabs,PageHead,Pager,Modal,Field,EmptyState,SafeImage} from '../../components/ui.jsx'
+import {Card,Badge,Btn,SearchBox,Tabs,PageHead,Pager,Modal,Field,EmptyState,ToolVisualHeader} from '../../components/ui.jsx'
 
 const cats=['Semua','Alat Ukur','Mikrokontroler','Jaringan','Komputer & Proyektor']
 const tone={Tersedia:'ok',Terbatas:'warn',Dipinjam:'bad',Perbaikan:'mute'}
@@ -94,33 +94,16 @@ export default function Katalog({store:{s,up,toast},go}){
           return(
             <Card key={a.code} className="overflow-hidden bg-white border border-line/70 hover:border-plum-400/50 hover:-translate-y-0.5 hover:shadow-md transition-all group flex flex-col justify-between">
               <div>
-                {/* Photo with micro-zoom */}
-                <div className="relative aspect-[16/10] bg-panel overflow-hidden">
-                  <SafeImage
-                    src={a.img||`/img/${a.code}.jpg`}
-                    alt={a.name}
-                    className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-plum-950/40 via-transparent to-transparent opacity-60"/>
-                  <span className="absolute left-3 top-3">
-                    <Badge className="bg-white/95 text-plum-900 border-white/60 shadow-xs">
-                      {a.cat}
-                    </Badge>
-                  </span>
-                  <span className="absolute right-3 top-3">
-                    <Badge t={tone[a.st]}>
-                      {isRepair?'Dalam Perbaikan':isBorrowed?'0 Tersedia':`${a.stock} Unit Tersedia`}
-                    </Badge>
-                  </span>
-                </div>
+                {/* Visual Header Banner (Non-photo) */}
+                <ToolVisualHeader asset={a} />
 
                 <div className="p-5">
                   <div className="flex justify-between items-center text-xs mb-2">
-                    <span className="font-mono font-bold text-plum-700 bg-panel px-2.5 py-0.5 rounded-md border border-line/50">
-                      {a.code}
-                    </span>
                     <span className="font-semibold text-plum-600">
-                      Kondisi: <b className="text-plum-900">{a.cond}</b>
+                      Kondisi Fisik: <b className="text-plum-900">{a.cond}</b>
+                    </span>
+                    <span className="font-semibold text-plum-500">
+                      {a.cat}
                     </span>
                   </div>
 

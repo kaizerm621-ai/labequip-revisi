@@ -3,7 +3,7 @@ import {
   QrCode,ChevronDown,ChevronUp,Calendar,Clock,MapPin,Info,CheckCircle2,
   Boxes,Trash2,Wrench,Copy,Check
 } from 'lucide-react'
-import {Badge,Btn,SearchBox,Tabs,PageHead,Pager,Modal,SafeImage,EmptyState,DeadlineBadge} from '../../components/ui.jsx'
+import {Badge,Btn,SearchBox,Tabs,PageHead,Pager,Modal,ToolThumbnail,EmptyState,DeadlineBadge} from '../../components/ui.jsx'
 
 const tabs=[
   ['all','Semua'],
@@ -38,8 +38,8 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast},go}){
   const [copied,setCopied]=useState(false)
 
   const student=s.auth?.name
-    ? {name:s.auth.name,nim:s.auth.nim||s.student?.nim||'220102045',prodi:s.auth.prodi||s.student?.prodi||'S1 Teknik Elektro / PTI'}
-    : (s.student||{name:'Ahmad Fauzi',nim:'220102045',prodi:'S1 Teknik Elektro / PTI'})
+    ? {name:s.auth.name,nim:s.auth.nim||s.student?.nim||'H0724517',prodi:s.auth.prodi||s.student?.prodi||'Pendidikan Teknologi Informasi'}
+    : (s.student||{name:'Agussalim',nim:'H0724517',prodi:'Pendidikan Teknologi Informasi'})
 
   // Filter personal loans for student
   const myLoans=(s.loans||[]).filter(l=>
@@ -152,14 +152,13 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast},go}){
                 className="p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 cursor-pointer select-none group"
               >
                 <div className="flex items-center gap-4 min-w-0">
-                  {/* Tool Thumbnail without caption */}
-                  <div className="w-14 h-14 rounded-xl bg-panel border border-line/60 overflow-hidden shrink-0 grid place-items-center">
-                    <SafeImage
-                      src={asset?.img||`/img/${loan.code}.jpg`}
-                      alt={loan.tool}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
+                  <ToolThumbnail
+                    asset={asset}
+                    code={loan.code}
+                    cat={asset?.cat}
+                    className="w-14 h-14"
+                    iconSize={24}
+                  />
 
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2 mb-1">

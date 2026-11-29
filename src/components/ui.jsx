@@ -1,7 +1,7 @@
 import {useState,useEffect} from 'react'
 import {
   X,Search,ChevronRight,Package,CheckCircle2,AlertTriangle,
-  AlertCircle,Info,Boxes,RotateCcw
+  AlertCircle,Info,Boxes,RotateCcw,Activity,Cpu,Network,Monitor
 } from 'lucide-react'
 
 export const cx=(...a)=>a.filter(Boolean).join(' ')
@@ -187,24 +187,8 @@ export function Drawer({isOpen,onClose,title,subtitle,badge,footer,children}){
   )
 }
 
-export function SafeImage({src,alt='',className=''}){
-  const [err,setErr]=useState(false)
-  if(err||!src){
-    return(
-      <div className={cx('flex items-center justify-center bg-panel text-plum-400/50 select-none',className)}>
-        <Package size={28} className="opacity-40"/>
-      </div>
-    )
-  }
-  return(
-    <img
-      src={src}
-      alt={alt}
-      onError={()=>setErr(true)}
-      className={cx('object-cover transition-transform duration-200 ease-out',className)}
-      loading="lazy"
-    />
-  )
+export function SafeImage({src,alt='',className='',code='',cat=''}){
+  return <ToolThumbnail code={code||alt||src} cat={cat} className={className} />
 }
 
 export const Field=({label,helper,error,className='',...p})=>(
@@ -357,6 +341,151 @@ export function ToastContainer({toasts=[],onDismiss}){
           </button>
         </div>
       ))}
+    </div>
+  )
+}
+
+// VISUAL HEADER BANNER FOR TOOLS (NON-PHOTO ALTERNATIVE)
+const CATEGORY_STYLES = {
+  'Alat Ukur': {
+    icon: Activity,
+    accent: 'text-plum-900 bg-white/95 border-plum-200/80',
+    bannerBg: 'bg-gradient-to-br from-[#f2ebf2] via-[#faf6fa] to-[#ede3ec]',
+    badgeBg: 'bg-white/95 text-plum-900 border-line/70',
+    iconColor: 'text-plum-700'
+  },
+  'Mikrokontroler': {
+    icon: Cpu,
+    accent: 'text-emerald-950 bg-white/95 border-emerald-200/80',
+    bannerBg: 'bg-gradient-to-br from-[#edf6f1] via-[#f7fbf9] to-[#e4efe8]',
+    badgeBg: 'bg-white/95 text-emerald-950 border-emerald-200/70',
+    iconColor: 'text-emerald-700'
+  },
+  'Jaringan': {
+    icon: Network,
+    accent: 'text-sky-950 bg-white/95 border-sky-200/80',
+    bannerBg: 'bg-gradient-to-br from-[#edf4f9] via-[#f7fafc] to-[#e4eef6]',
+    badgeBg: 'bg-white/95 text-sky-950 border-sky-200/70',
+    iconColor: 'text-sky-700'
+  },
+  'Komputer & Proyektor': {
+    icon: Monitor,
+    accent: 'text-indigo-950 bg-white/95 border-indigo-200/80',
+    bannerBg: 'bg-gradient-to-br from-[#efeffa] via-[#f8f8fd] to-[#e6e7f7]',
+    badgeBg: 'bg-white/95 text-indigo-950 border-indigo-200/70',
+    iconColor: 'text-indigo-700'
+  }
+}
+
+export function ToolVisualHeader({ asset, isDetail = false, className = '' }) {
+  if (!asset) return null
+  const style = CATEGORY_STYLES[asset.cat] || {
+    icon: Boxes,
+    accent: 'text-plum-900 bg-white/95 border-line/80',
+    bannerBg: 'bg-gradient-to-br from-[#f3eef3] via-[#fcfafc] to-[#ece5ec]',
+    badgeBg: 'bg-white/95 text-plum-900 border-line/70',
+    iconColor: 'text-plum-700'
+  }
+  const Icon = style.icon
+
+  const isRepair = asset.st === 'Perbaikan'
+  const isBorrowed = asset.st === 'Dipinjam' || asset.stock === 0
+  const toneStatus = isRepair ? 'mute' : asset.st === 'Terbatas' ? 'warn' : isBorrowed ? 'bad' : 'ok'
+  const statusLabel = isRepair
+    ? 'Dalam Servis'
+    : isBorrowed
+    ? 'Stok Habis'
+    : `${asset.stock} Tersedia`
+
+  return (
+    <div
+      className={cx(
+        'relative w-full overflow-hidden select-none border-b border-line/60 flex flex-col justify-between transition-colors duration-150',
+        style.bannerBg,
+        isDetail
+          ? 'aspect-[16/8] sm:aspect-[16/7] p-5 sm:p-6 rounded-2xl border'
+          : 'aspect-[16/9] p-4',
+        className
+      )}
+    >
+      {/* Subtle Background Radial Dots Pattern & Large Watermark Icon */}
+      <div className="absolute inset-0 opacity-[0.035] bg-[radial-gradient(#221824_1.5px,transparent_1.5px)] [background-size:14px_14px] pointer-events-none" />
+      <Icon
+        size={isDetail ? 130 : 96}
+        className="absolute -right-4 -bottom-4 opacity-[0.05] pointer-events-none text-plum-900 transform -rotate-12 transition-transform duration-300 group-hover:scale-110"
+      />
+
+      {/* Top Header Row: Category Badge + Stock Availability Badge */}
+      <div className="relative z-10 flex items-center justify-between gap-2">
+        <Badge className={cx('shadow-xs font-bold text-xs', style.badgeBg)}>
+          {asset.cat || 'Alat Praktikum'}
+        </Badge>
+        <Badge t={toneStatus} className="shadow-xs font-bold text-xs">
+          {statusLabel}
+        </Badge>
+      </div>
+
+      {/* Bottom Header Row: Vector Category Icon Box + Asset Code Pill */}
+      <div className="relative z-10 flex items-end justify-between gap-3 mt-auto pt-2">
+        <div className="flex items-center gap-3">
+          <div
+            className={cx(
+              'rounded-2xl flex items-center justify-center border shadow-xs transition-transform duration-200 group-hover:scale-105',
+              style.accent,
+              isDetail ? 'w-14 h-14' : 'w-11 h-11'
+            )}
+          >
+            <Icon size={isDetail ? 26 : 20} className={cx('stroke-[2.2]', style.iconColor)} />
+          </div>
+          {isDetail && (
+            <div className="hidden sm:block">
+              <span className="text-xs font-bold uppercase tracking-wider text-plum-500 block">Kategori Inventaris</span>
+              <span className="text-xs font-extrabold text-plum-900">{asset.cat}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="text-right">
+          <span className="inline-block font-mono font-bold text-xs text-plum-800 bg-white/95 px-2.5 py-1 rounded-lg border border-line/70 shadow-xs tabular-nums">
+            {asset.code}
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function ToolThumbnail({ asset, code = '', cat = '', className = '', iconSize = 24 }) {
+  let resolvedCat = cat || asset?.cat
+  const resolvedCode = (code || asset?.code || '').toUpperCase()
+
+  if (!resolvedCat && resolvedCode) {
+    if (resolvedCode.startsWith('ELK-ESP')) resolvedCat = 'Mikrokontroler'
+    else if (resolvedCode.startsWith('JAR-RTR')) resolvedCat = 'Jaringan'
+    else if (resolvedCode.startsWith('MUL-PRJ')) resolvedCat = 'Komputer & Proyektor'
+    else resolvedCat = 'Alat Ukur'
+  }
+
+  const style = CATEGORY_STYLES[resolvedCat] || {
+    icon: Boxes,
+    accent: 'text-plum-900 bg-white/95 border-line/80',
+    bannerBg: 'bg-gradient-to-br from-[#f3eef3] via-[#fcfafc] to-[#ece5ec]',
+    badgeBg: 'bg-white/95 text-plum-900 border-line/70',
+    iconColor: 'text-plum-700'
+  }
+  const Icon = style.icon
+
+  return (
+    <div
+      className={cx(
+        'relative shrink-0 flex items-center justify-center rounded-2xl border shadow-xs overflow-hidden select-none transition-transform duration-200',
+        style.bannerBg,
+        style.accent,
+        className || 'w-14 h-14'
+      )}
+    >
+      <div className="absolute inset-0 opacity-[0.04] bg-[radial-gradient(#221824_1.5px,transparent_1.5px)] [background-size:10px_10px] pointer-events-none" />
+      <Icon size={iconSize} className={cx('stroke-[2.2] relative z-10', style.iconColor)} />
     </div>
   )
 }

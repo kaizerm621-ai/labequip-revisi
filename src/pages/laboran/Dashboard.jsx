@@ -77,7 +77,7 @@ export default function Dashboard({store:{s,up,toast},go}){
     <>
       <PageHead
         title="HALO, KELOMPOK 2 — ASISTEN LABORAN"
-        sub="Pusat Manajemen Laboratorium Teknik Elektro & PTI • Monitoring inventaris, verifikasi antrean, dan serah-terima alat real-time"
+        sub="Pusat Manajemen Laboratorium Pendidikan Teknologi Informasi — FKIP Unsulbar • Monitoring inventaris, verifikasi antrean, dan serah-terima alat real-time"
       />
 
       <div className="grid xl:grid-cols-[1fr_384px] gap-8">

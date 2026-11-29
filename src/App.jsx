@@ -149,8 +149,8 @@ export default function App() {
   const Page = pages[page] || (isMhs ? MhsBeranda : Dashboard)
   const navList = isMhs ? mahasiswaNav : laboranNav
   const student = auth?.name
-    ? { name: auth.name, nim: auth.nim || store.s.student?.nim || '220102045', avatar: store.s.student?.avatar || 'AF' }
-    : (store.s.student || { name: 'Ahmad Fauzi', nim: '220102045', avatar: 'AF' })
+    ? { name: auth.name, nim: auth.nim || store.s.student?.nim || 'H0724517', avatar: store.s.student?.avatar || 'AG' }
+    : (store.s.student || { name: 'Agussalim', nim: 'H0724517', avatar: 'AG' })
 
   // Filtered notifications for current role
   const notifications = (store.s.notifications || []).filter(n =>
@@ -167,23 +167,21 @@ export default function App() {
             panjang bisa di-scroll mandiri tanpa ikut konten utama       */}
       <aside
         className={cx(
-          'fixed inset-y-0 left-0 z-40 w-[290px] bg-side border-r border-line/60 flex flex-col transition-transform duration-200',
+          'fixed inset-y-0 left-0 z-40 w-[290px] bg-side border-r border-line/60 flex flex-col transition-transform duration-200 overflow-hidden',
           'lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:z-auto lg:shrink-0',
           open ? 'translate-x-0' : '-translate-x-full'
         )}
       >
         {/* Inner wrapper — scrollable hanya di dalam sidebar */}
-        <div className="flex flex-col justify-between h-full overflow-y-auto overscroll-contain p-6">
+        <div className="flex flex-col justify-between h-full overflow-y-auto overflow-x-hidden overscroll-contain p-6">
           <div>
             {/* Logo & Brand Header */}
-            <div className="flex items-center gap-3 mb-6">
-              <div className="grid place-items-center w-11 h-11 rounded-2xl bg-plum-800 text-white text-2xl font-black shadow-md">
-                L
-              </div>
-              <div>
-                <span className="text-2xl font-black text-plum-900 tracking-tight">LabEquip</span>
-                <p className="text-xs font-bold uppercase tracking-widest text-plum-400">Lab Management MVP</p>
-              </div>
+            <div className="mb-6 flex items-center shrink-0">
+              <img
+                src="/img/logo-labequip.png"
+                alt="LabEquip — Lab Management MVP"
+                className="max-w-full w-auto h-12 object-contain"
+              />
             </div>
 
             {/* MENU ITEMS (Strictly matching logged in role) */}
@@ -282,7 +280,7 @@ export default function App() {
                   {isMhs ? student.name : 'Kelompok 2'}
                 </p>
                 <p className="text-xs font-semibold text-plum-500 truncate leading-tight mt-0.5">
-                  {isMhs ? `NIM ${student.nim} • Mhs` : 'Laboran Teknik Elektro'}
+                  {isMhs ? `NIM ${student.nim} • Mhs` : 'Laboran PTI'}
                 </p>
               </div>
             </div>

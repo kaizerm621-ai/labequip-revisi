@@ -33,8 +33,8 @@ export default function MhsRiwayatKendala({store:{s,up,addNotification,toast},go
   const [formErrors,setFormErrors]=useState({})
 
   const student=s.auth?.name
-    ? {name:s.auth.name,nim:s.auth.nim||s.student?.nim||'220102045',prodi:s.auth.prodi||s.student?.prodi||'S1 Teknik Elektro / PTI'}
-    : (s.student||{name:'Ahmad Fauzi',nim:'220102045',prodi:'S1 Teknik Elektro / PTI'})
+    ? {name:s.auth.name,nim:s.auth.nim||s.student?.nim||'H0724517',prodi:s.auth.prodi||s.student?.prodi||'Pendidikan Teknologi Informasi'}
+    : (s.student||{name:'Agussalim',nim:'H0724517',prodi:'Pendidikan Teknologi Informasi'})
 
   // Filter returns for student
   const myReturns=(s.returns||[]).filter(r=>

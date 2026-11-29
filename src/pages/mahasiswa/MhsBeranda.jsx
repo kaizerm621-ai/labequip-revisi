@@ -4,13 +4,13 @@ import {
   ShieldAlert,BookOpen,QrCode,MapPin,CheckCircle2,
   Wrench,ArrowRight,Copy,Check
 } from 'lucide-react'
-import {Card,Badge,Btn,SafeImage,Modal,DeadlineBadge} from '../../components/ui.jsx'
+import {Card,Badge,Btn,ToolThumbnail,Modal,DeadlineBadge} from '../../components/ui.jsx'
 import {calculateStudentFine} from '../../store.js'
 
 export default function MhsBeranda({store:{s,toast},go}){
   const student=s.auth?.name
-    ? {name:s.auth.name,nim:s.auth.nim||s.student?.nim||'220102045',prodi:s.auth.prodi||s.student?.prodi||'S1 Teknik Elektro / PTI'}
-    : (s.student||{name:'Ahmad Fauzi',nim:'220102045',prodi:'S1 Teknik Elektro / PTI'})
+    ? {name:s.auth.name,nim:s.auth.nim||s.student?.nim||'H0724517',prodi:s.auth.prodi||s.student?.prodi||'Pendidikan Teknologi Informasi'}
+    : (s.student||{name:'Agussalim',nim:'H0724517',prodi:'Pendidikan Teknologi Informasi'})
 
   const [qrModal,setQrModal]=useState(null)
   const [copied,setCopied]=useState(false)
@@ -189,13 +189,13 @@ export default function MhsBeranda({store:{s,toast},go}){
                     className="p-5 rounded-2xl bg-canvas border border-line/70 hover:border-plum-300 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
                   >
                     <div className="flex items-center gap-4 min-w-0">
-                      <div className="w-16 h-16 rounded-xl bg-panel border border-line/60 overflow-hidden shrink-0 grid place-items-center">
-                        <SafeImage
-                          src={asset?.img||`/img/${loan.code}.jpg`}
-                          alt={loan.tool}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
+                      <ToolThumbnail
+                        asset={asset}
+                        code={loan.code}
+                        cat={asset?.cat}
+                        className="w-16 h-16"
+                        iconSize={26}
+                      />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2 mb-1">
                           <span className="font-mono text-xs font-bold text-plum-700 bg-white px-2 py-0.5 rounded-md border border-line/50">

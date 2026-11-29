@@ -3,7 +3,7 @@ import {
   MapPin,CheckCircle,AlertTriangle,ArrowRight,Shield,
   Layers,Send,Check,Boxes,Filter,AlertCircle,Info,Calendar
 } from 'lucide-react'
-import {Card,Badge,Btn,SearchBox,Tabs,PageHead,Pager,Modal,Drawer,SafeImage,Field,EmptyState} from '../../components/ui.jsx'
+import {Card,Badge,Btn,SearchBox,Tabs,PageHead,Pager,Modal,Drawer,ToolVisualHeader,Field,EmptyState} from '../../components/ui.jsx'
 import {calculateStudentFine} from '../../store.js'
 
 const cats=['Semua','Alat Ukur','Mikrokontroler','Jaringan','Komputer & Proyektor']
@@ -25,8 +25,8 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
   const [formErrors,setFormErrors]=useState({})
 
   const student=s.auth?.name
-    ? {name:s.auth.name,nim:s.auth.nim||s.student?.nim||'220102045',prodi:s.auth.prodi||s.student?.prodi||'S1 Teknik Elektro / PTI'}
-    : (s.student||{name:'Ahmad Fauzi',nim:'220102045',prodi:'S1 Teknik Elektro / PTI'})
+    ? {name:s.auth.name,nim:s.auth.nim||s.student?.nim||'H0724517',prodi:s.auth.prodi||s.student?.prodi||'Pendidikan Teknologi Informasi'}
+    : (s.student||{name:'Agussalim',nim:'H0724517',prodi:'Pendidikan Teknologi Informasi'})
 
   // Calculate student fine obligation from returns
   const myReturns=(s.returns||[]).filter(r=>
@@ -249,38 +249,17 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
               className="group overflow-hidden bg-white hover:border-plum-400/50 hover:-translate-y-0.5 hover:shadow-md transition-all cursor-pointer flex flex-col h-full"
             >
               <div className="flex-1 flex flex-col">
-                {/* Image Banner without any captions */}
-                <div className="relative aspect-[16/10] bg-panel overflow-hidden shrink-0">
-                  <SafeImage
-                    src={a.img||`/img/${a.code}.jpg`}
-                    alt={a.name}
-                    className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-plum-950/40 via-transparent to-transparent opacity-60"/>
-                  <span className="absolute left-3 top-3">
-                    <Badge className="bg-white/95 text-plum-900 border-white/60 shadow-xs">
-                      {a.cat}
-                    </Badge>
-                  </span>
-                  <span className="absolute right-3 top-3">
-                    <Badge t={toneMap[a.st]}>
-                      {a.st==='Perbaikan'
-                        ?'Dalam Servis'
-                        :a.st==='Dipinjam'
-                        ?'Stok Habis'
-                        :`${a.stock} Tersedia`}
-                    </Badge>
-                  </span>
-                </div>
+                {/* Visual Header Banner (Non-photo) */}
+                <ToolVisualHeader asset={a} />
 
                 {/* Card Content */}
                 <div className="p-5 flex-1 flex flex-col">
                   <div className="flex items-center justify-between text-xs mb-2">
-                    <span className="font-mono font-bold text-plum-700 bg-panel px-2.5 py-0.5 rounded-md border border-line/40 tabular-nums">
-                      {a.code}
-                    </span>
                     <span className="font-semibold text-plum-600">
-                      Kondisi: <span className="text-plum-900 font-bold">{a.cond}</span>
+                      Kondisi Fisik: <span className="text-plum-900 font-bold">{a.cond}</span>
+                    </span>
+                    <span className="font-semibold text-plum-500">
+                      {a.cat}
                     </span>
                   </div>
 
@@ -366,13 +345,8 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
       >
         {activeAsset&&(
           <div className="space-y-5">
-            <div className="aspect-[16/10] rounded-2xl overflow-hidden bg-panel border border-line/70">
-              <SafeImage
-                src={activeAsset.img||`/img/${activeAsset.code}.jpg`}
-                alt={activeAsset.name}
-                className="w-full h-full object-cover"
-              />
-            </div>
+            {/* Visual Header Banner (Non-photo) */}
+            <ToolVisualHeader asset={activeAsset} isDetail={true} />
 
             {/* Quick Status Bar */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-white border border-line/70 shadow-soft">

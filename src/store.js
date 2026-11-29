@@ -5,13 +5,13 @@ const img=c=>`/img/${c}.jpg`
 export const seed={
  auth:null, // null = belum login (tampilkan login page)
  student:{
-  name:'Ahmad Fauzi',
-  nim:'220102045',
+  name:'Agussalim',
+  nim:'H0724517',
   role:'Mahasiswa',
-  prodi:'S1 Teknik Elektro / PTI',
-  email:'ahmad.fauzi@student.univ.ac.id',
+  prodi:'Pendidikan Teknologi Informasi',
+  email:'agussalim@student.unsulbar.ac.id',
   phone:'+62 821-4455-8890',
-  avatar:'AF'
+  avatar:'AG'
  },
  assets:[
   {
@@ -90,8 +90,8 @@ export const seed={
  loans:[
   {
    id:1,
-   who:'Ahmad Fauzi',
-   meta:'NIM: 220102045 • Mahasiswa',
+   who:'Agussalim',
+   meta:'NIM: H0724517 • Mahasiswa',
    tool:'Kit IoT ESP32 & Sensor Pack',
    qty:1,
    code:'ELK-ESP-015',
@@ -117,8 +117,8 @@ export const seed={
   {
    id:3,
    returnId:'#RET-2026-044',
-   who:'Ahmad Fauzi',
-   meta:'NIM: 220102045 • Mahasiswa',
+   who:'Agussalim',
+   meta:'NIM: H0724517 • Mahasiswa',
    tool:'Multimeter Digital Fluke 87V',
    qty:1,
    code:'INS-MUL-004',
@@ -130,8 +130,8 @@ export const seed={
   },
   {
    id:4,
-   who:'Dani Kurniawan',
-   meta:'NIM: 2202501 • Mahasiswa',
+   who:'Muh Azhar',
+   meta:'NIM: H0724513 • Mahasiswa',
    tool:'Function Generator GW Instek',
    qty:1,
    code:'ELK-FGN-003',
@@ -143,8 +143,8 @@ export const seed={
   },
   {
    id:5,
-   who:'Ahmad Fauzi',
-   meta:'NIM: 220102045 • Mahasiswa',
+   who:'Agussalim',
+   meta:'NIM: H0724517 • Mahasiswa',
    tool:'Proyektor Epson EB-X500',
    qty:1,
    code:'MUL-PRJ-002',
@@ -158,8 +158,8 @@ export const seed={
  returns:[
   {
    id:'#RET-2026-041',
-   who:'Siska Amelia',
-   meta:'NIM: 2202540 • Mahasiswa PTI',
+   who:'Nuraliza Zulkarnain',
+   meta:'NIM: H0724525 • Mahasiswa PTI',
    tool:'Multimeter Digital Fluke 87V',
    code:'INS-MUL-004',
    qty:'1 Unit • Rak A-04',
@@ -171,8 +171,8 @@ export const seed={
   },
   {
    id:'#RET-2026-042',
-   who:'Ahmad Fauzi',
-   meta:'NIM: 220102045 • Mahasiswa',
+   who:'Agussalim',
+   meta:'NIM: H0724517 • Mahasiswa',
    tool:'Kit IoT ESP32 & Sensor Pack',
    code:'ELK-ESP-015',
    qty:'1 Unit • Lab Elektronika',
@@ -184,8 +184,8 @@ export const seed={
   },
   {
    id:'#RET-2026-040',
-   who:'Ahmad Fauzi',
-   meta:'NIM: 220102045 • Mahasiswa',
+   who:'Agussalim',
+   meta:'NIM: H0724517 • Mahasiswa',
    tool:'Oscilloscope TBS1000 Tektronix',
    code:'ELK-OSC-001',
    qty:'1 Unit • Lab Instrumentasi',
@@ -211,8 +211,8 @@ export const seed={
   {
    id:'#RET-2026-044',
    loanId:3,
-   who:'Ahmad Fauzi',
-   meta:'NIM: 220102045 • Mahasiswa',
+   who:'Agussalim',
+   meta:'NIM: H0724517 • Mahasiswa',
    tool:'Multimeter Digital Fluke 87V',
    code:'INS-MUL-004',
    qty:'1 Unit • Rak A-04',
@@ -226,8 +226,8 @@ export const seed={
  reports:[
   {
    id:'#LKP-2026-012',
-   who:'Ahmad Fauzi',
-   meta:'NIM: 220102045 • Mahasiswa',
+   who:'Agussalim',
+   meta:'NIM: H0724517 • Mahasiswa',
    tool:'Kit IoT ESP32 & Sensor Pack',
    code:'ELK-ESP-015',
    issue:'Sensor DHT22 retak/pecah soket saat pengembalian praktikum',
@@ -252,8 +252,8 @@ export const seed={
   },
   {
    id:'#LKP-2026-009',
-   who:'Ahmad Fauzi',
-   meta:'NIM: 220102045 • Mahasiswa',
+   who:'Agussalim',
+   meta:'NIM: H0724517 • Mahasiswa',
    tool:'Multimeter Digital Fluke 87V',
    code:'INS-MUL-004',
    issue:'Klip pengunci baterai bagian belakang longgar',
@@ -268,7 +268,7 @@ export const seed={
   {
    id:1,
    target:'mahasiswa',
-   who:'Ahmad Fauzi',
+   who:'Agussalim',
    title:'Peminjaman Disetujui Laboran',
    message:'Pengajuan Proyektor Epson EB-X500 telah disetujui. Silakan tunjukkan tiket QR di loket serah-terima.',
    time:'27 Nov 2026 • 09:15 WIB',
@@ -279,7 +279,7 @@ export const seed={
   {
    id:2,
    target:'mahasiswa',
-   who:'Ahmad Fauzi',
+   who:'Agussalim',
    title:'Pengingat Tenggat Pengembalian',
    message:'Multimeter Digital Fluke 87V jatuh tempo pada 20 Nov 2026. Mohon kembalikan tepat waktu untuk menghindari denda.',
    time:'19 Nov 2026 • 10:00 WIB',
@@ -290,7 +290,7 @@ export const seed={
   {
    id:3,
    target:'mahasiswa',
-   who:'Ahmad Fauzi',
+   who:'Agussalim',
    title:'Pembaruan Laporan Kendala #LKP-2026-012',
    message:'Laporan sensor DHT22 telah diverifikasi. Keputusan: Penggantian komponen serupa disetujui Kepala Lab.',
    time:'24 Nov 2026 • 14:30 WIB',
@@ -303,7 +303,7 @@ export const seed={
    target:'laboran',
    who:'Kelompok 2',
    title:'Pengajuan Peminjaman Baru (#PINJAM-1)',
-   message:'Ahmad Fauzi mengajukan peminjaman Kit IoT ESP32 & Sensor Pack (1 Unit) dan menunggu verifikasi Laboran.',
+   message:'Agussalim mengajukan peminjaman Kit IoT ESP32 & Sensor Pack (1 Unit) dan menunggu verifikasi Laboran.',
    time:'27 Nov 2026 • 08:30 WIB',
    read:false,
    type:'reminder',
@@ -325,7 +325,7 @@ export const seed={
    target:'laboran',
    who:'Kelompok 2',
    title:'Pengembalian Terlambat (#RET-2026-044)',
-   message:'Multimeter Digital Fluke 87V oleh Ahmad Fauzi melewati tenggat 20 Nov 2026 (estimasi denda Rp 35.000).',
+   message:'Multimeter Digital Fluke 87V oleh Agussalim melewati tenggat 20 Nov 2026 (estimasi denda Rp 35.000).',
    time:'27 Nov 2026 • 10:00 WIB',
    read:false,
    type:'reminder',
@@ -336,7 +336,7 @@ export const seed={
    target:'laboran',
    who:'Kelompok 2',
    title:'Laporan Kendala Alat (#LKP-2026-012)',
-   message:'Ahmad Fauzi melaporkan kerusakan soket sensor DHT22 pada Kit IoT ESP32 & Sensor Pack.',
+   message:'Agussalim melaporkan kerusakan soket sensor DHT22 pada Kit IoT ESP32 & Sensor Pack.',
    time:'23 Nov 2026 • 13:45 WIB',
    read:true,
    type:'report',
@@ -345,9 +345,9 @@ export const seed={
  ],
  settings:{
   name:'Kelompok 2 — Asisten Laboran',
-  unit:'Laboratorium Teknik Elektro & PTI',
+  unit:'Laboratorium Pendidikan Teknologi Informasi — FKIP Unsulbar',
   email:'laboran.pti@unsulbar.ac.id',
-  maxDays:'7 Hari (Sesuai SOP Lab Elektro)',
+  maxDays:'7 Hari (Sesuai SOP Lab PTI)',
   fineLate:5000,
   fineLost:150000,
   reminder:'H-1 sebelum jatuh tempo',

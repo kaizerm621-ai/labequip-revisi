@@ -19,18 +19,18 @@ import {cx} from '../../components/ui.jsx'
   ─ plum-500 #6b5d6c  → icon muted
   ─ plum-400 #7d737f  → teks muted
 
-  Kredensial demo (store.js):
-  ─ Mahasiswa: nim '220102045' | email 'ahmad.fauzi@student.univ.ac.id' | pass 'mahasiswa123'
-  ─ Laboran  : email 'laboran.pti@unsulbar.ac.id' | nip 'LAB-PTI-01'   | pass 'laboran123'
+  Kredensial demo:
+  ─ Mahasiswa: user 'H0724517' | pass '123'
+  ─ Laboran  : user 'laboran'  | pass '123'
 */
 const CREDS={
   mahasiswa:{
-    identifiers:['220102045','ahmad.fauzi@student.univ.ac.id'],
-    password:'mahasiswa123'
+    identifiers:['H0724517','agussalim@student.unsulbar.ac.id'],
+    password:'123'
   },
   laboran:{
-    identifiers:['laboran.pti@unsulbar.ac.id','LAB-PTI-01'],
-    password:'laboran123'
+    identifiers:['laboran','laboran.pti@unsulbar.ac.id','LAB-PTI-01'],
+    password:'123'
   }
 }
 
@@ -77,7 +77,7 @@ export default function Login({store,onSuccess}){
         if(toast) toast('NIM / Email atau Kata Sandi tidak sesuai.','bad','Login Gagal')
         return
       }
-      const student=s?.student||{name:'Ahmad Fauzi',nim:'220102045',avatar:'AF'}
+      const student=s?.student||{name:'Agussalim',nim:'H0724517',avatar:'AG'}
       if(role==='mahasiswa'){
         if(login) login({role:'mahasiswa',name:student.name,nim:student.nim,identifier:identifier.trim(),loggedAt:new Date().toISOString()})
         if(toast) toast(`Selamat datang, ${student.name}!`,'ok','Login Berhasil')
@@ -168,7 +168,7 @@ export default function Login({store,onSuccess}){
 
         {/* Footer kiri */}
         <div className="relative z-10 pt-8 mt-8 border-t border-line/20 flex items-center justify-between text-xs text-plum-400">
-          <span>Laboratorium Terpadu Teknik Elektro & PTI</span>
+          <span>Laboratorium Terpadu PTI — FKIP Unsulbar</span>
           <span className="font-mono text-plum-300 font-semibold">v1.2</span>
         </div>
 
