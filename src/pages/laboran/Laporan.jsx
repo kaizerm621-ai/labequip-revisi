@@ -107,6 +107,7 @@ export default function Laporan({store:{s,up,toast}}){
         <SearchBox
           value={q}
           onChange={setQ}
+          ariaLabel="Cari laporan kendala"
           ph="Cari ID (#LKP), nama alat, kode aset, pelapor..."
         />
         <Tabs
@@ -116,38 +117,95 @@ export default function Laporan({store:{s,up,toast}}){
         />
       </div>
 
-      {/* Main Table */}
-      <Table heads={['ID LAPORAN','PELAPOR & IDENTITAS','DETAIL ALAT','JENIS KENDALA & TANGGAL','KEPUTUSAN KEPALA LAB','STATUS & PROGRES','AKSI']}>
+      {/* Main Table - Desktop */}
+      <div className="hidden md:block">
+        <Table heads={['ID LAPORAN','PELAPOR & IDENTITAS','DETAIL ALAT','JENIS KENDALA & TANGGAL','KEPUTUSAN KEPALA LAB','STATUS & PROGRES','AKSI']}>
+          {list.map(r=>{
+            const isFinished=r.st==='Selesai'
+            return(
+              <tr key={r.id} className="hover:bg-canvas/50 transition">
+                <Td className="font-mono text-xs font-bold text-plum-900">
+                  {r.id}
+                </Td>
+                <Td>
+                  <Who a={r.who} b={r.meta||'Laboran'}/>
+                </Td>
+                <Td>
+                  <p className="font-bold text-plum-900">{r.tool}</p>
+                  <p className="text-xs font-mono text-plum-500 mt-0.5">{r.code}</p>
+                </Td>
+                <Td className="max-w-xs">
+                  <p className="font-medium text-xs text-plum-900 leading-snug">{r.issue}</p>
+                  <p className="text-xs text-plum-500 mt-1 font-medium">Tgl Lapor: {r.date}</p>
+                </Td>
+                <Td className="text-xs font-medium text-plum-700">
+                  {r.decision}
+                </Td>
+                <Td>
+                  <Badge t={T[r.st]||'warn'}>
+                    {r.progress}
+                  </Badge>
+                </Td>
+                <Td>
+                  <Btn
+                    v={isFinished?'ghost':'dark'}
+                    className="text-xs py-1.5 px-3"
+                    onClick={()=>{
+                      setActiveReport(r)
+                      setProgressNote(r.progress)
+                    }}
+                  >
+                    {isFinished?'Detail Kasus':'Update Progres'}
+                  </Btn>
+                </Td>
+              </tr>
+            )
+          })}
+        </Table>
+      </div>
+
+      {/* Mobile Card View (< 768px) */}
+      <div className="md:hidden space-y-3.5">
         {list.map(r=>{
           const isFinished=r.st==='Selesai'
           return(
-            <tr key={r.id} className="hover:bg-canvas/50 transition">
-              <Td className="font-mono text-xs font-bold text-plum-900">
-                {r.id}
-              </Td>
-              <Td>
-                <Who a={r.who} b={r.meta||'Laboran'}/>
-              </Td>
-              <Td>
-                <p className="font-bold text-plum-900">{r.tool}</p>
-                <p className="text-xs font-mono text-plum-500 mt-0.5">{r.code}</p>
-              </Td>
-              <Td className="max-w-xs">
-                <p className="font-medium text-xs text-plum-900 leading-snug">{r.issue}</p>
-                <p className="text-[11px] text-plum-500 mt-1 font-medium">Tgl Lapor: {r.date}</p>
-              </Td>
-              <Td className="text-xs font-medium text-plum-700">
-                {r.decision}
-              </Td>
-              <Td>
+            <div key={r.id} className="bg-white rounded-card p-4 border border-line/70 shadow-soft space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="font-mono text-xs font-bold text-plum-700 block">{r.id}</span>
+                  <h3 className="text-sm font-bold text-plum-900 mt-0.5">{r.tool}</h3>
+                  <p className="text-xs text-plum-500 font-mono">Kode Aset: {r.code}</p>
+                </div>
                 <Badge t={T[r.st]||'warn'}>
                   {r.progress}
                 </Badge>
-              </Td>
-              <Td>
+              </div>
+
+              <div className="bg-canvas/60 rounded-xl p-3 text-xs space-y-1.5 border border-line/40">
+                <div>
+                  <span className="text-plum-500 block mb-0.5 font-medium">Uraian Kendala:</span>
+                  <p className="font-semibold text-plum-900">{r.issue}</p>
+                </div>
+                <div className="flex items-center justify-between pt-1 border-t border-line/40">
+                  <span className="text-plum-500">Pelapor:</span>
+                  <span className="font-medium text-plum-800">{r.who} ({r.meta||'Laboran'})</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-plum-500">Tanggal Lapor:</span>
+                  <span className="text-plum-800">{r.date}</span>
+                </div>
+                {r.decision&&(
+                  <div className="pt-1 border-t border-line/40">
+                    <span className="text-plum-500 block mb-0.5 font-medium">Keputusan Kepala Lab:</span>
+                    <span className="text-plum-800 font-medium">{r.decision}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-2 border-t border-line/50">
                 <Btn
                   v={isFinished?'ghost':'dark'}
-                  className="text-xs py-1.5 px-3"
+                  className="w-full min-h-[44px] text-xs py-2 px-3"
                   onClick={()=>{
                     setActiveReport(r)
                     setProgressNote(r.progress)
@@ -155,11 +213,11 @@ export default function Laporan({store:{s,up,toast}}){
                 >
                   {isFinished?'Detail Kasus':'Update Progres'}
                 </Btn>
-              </Td>
-            </tr>
+              </div>
+            </div>
           )
         })}
-      </Table>
+      </div>
 
       {list.length===0&&(
         <EmptyState
@@ -226,7 +284,7 @@ export default function Laporan({store:{s,up,toast}}){
                 className={`mt-1 w-full rounded-xl border p-3 text-sm font-medium outline-none transition-all duration-150 placeholder:text-plum-400 ${errors.issue?'border-rose-500 bg-rose-50/40 focus:border-rose-600 animate-shake':'border-line bg-white focus:border-plum-600 text-plum-900'}`}
               />
               {errors.issue&&(
-                <p className="text-[11px] font-semibold text-rose-600 mt-1 animate-shake">{errors.issue}</p>
+                <p className="text-xs font-semibold text-rose-600 mt-1 animate-shake">{errors.issue}</p>
               )}
             </label>
 
@@ -253,14 +311,14 @@ export default function Laporan({store:{s,up,toast}}){
             <div className="p-3.5 rounded-xl bg-panel border border-line/60 text-xs">
               <p className="font-extrabold text-plum-900">{activeReport.tool} ({activeReport.code})</p>
               <p className="text-plum-600 mt-1">{activeReport.issue}</p>
-              <p className="text-[11px] text-plum-500 mt-1.5 font-medium">Pelapor: {activeReport.who} • {activeReport.date}</p>
+              <p className="text-xs text-plum-500 mt-1.5 font-medium">Pelapor: {activeReport.who} • {activeReport.date}</p>
             </div>
 
             {activeReport.st==='Selesai'?(
               <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 font-medium">
                 <p className="font-bold">Status: Kasus Selesai Ditangani</p>
                 <p className="mt-1">{activeReport.progress}</p>
-                <p className="text-[11px] text-emerald-700 mt-1">{activeReport.decision}</p>
+                <p className="text-xs text-emerald-700 mt-1">{activeReport.decision}</p>
               </div>
             ):(
               <>

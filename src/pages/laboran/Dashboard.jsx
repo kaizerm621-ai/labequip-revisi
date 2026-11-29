@@ -34,8 +34,30 @@ export default function Dashboard({store:{s,up,toast},go}){
 
   const handleConfirmQr=()=>{
     if(!qrModal) return
-    setStatus(qrModal.id,'Dipinjam','Tenggat 7 Hari Kerja Sesuai SOP')
-    if(toast) toast(`Serah-terima fisik ${qrModal.tool} untuk ${qrModal.who} selesai.`, 'ok', 'Serah-Terima Berhasil')
+    const dueStr = qrModal.dueDate || '7 Hari Kerja Sesuai SOP'
+    const newRetId = `#RET-2026-${String(45 + (s.returns||[]).length).padStart(3,'0')}`
+    setStatus(qrModal.id,'Dipinjam',`Tenggat: ${dueStr}`)
+    up('loans', a=>(a||[]).map(l=>l.id===qrModal.id?{...l, returnId:newRetId}:l))
+    up('returns', prev=>{
+      const exists = (prev||[]).find(r=>r.loanId===qrModal.id)
+      if(exists) return prev
+      const newRet = {
+        id: newRetId,
+        loanId: qrModal.id,
+        who: qrModal.who,
+        meta: qrModal.meta || 'Mahasiswa PTI',
+        tool: qrModal.tool,
+        code: qrModal.code || '-',
+        qty: `${qrModal.qty||1} Unit`,
+        due: `Tenggat ${dueStr}`,
+        back: 'Sedang Dipinjam (Menunggu Loket)',
+        cond: 'Sedang Dipinjam • Menunggu Scan QR di Loket',
+        st: 'Menunggu',
+        fine: 0
+      }
+      return [newRet, ...(prev||[])]
+    })
+    if(toast) toast(`Serah-terima fisik ${qrModal.tool} untuk ${qrModal.who} selesai. Tersinkron ke daftar Pengembalian.`, 'ok', 'Serah-Terima Berhasil')
     setQrModal(null)
   }
 
@@ -60,7 +82,7 @@ export default function Dashboard({store:{s,up,toast},go}){
 
       <div className="grid xl:grid-cols-[1fr_384px] gap-8">
         {/* Left Column: Tasks needing action */}
-        <Card className="p-7 sm:p-8 flex flex-col justify-between bg-white border border-line/70">
+        <Card className="p-5 sm:p-8 flex flex-col justify-between bg-white border border-line/70">
           <div>
             <div className="flex flex-wrap justify-between items-start gap-4 border-b border-line/50 pb-5 mb-6">
               <div>
@@ -87,40 +109,46 @@ export default function Dashboard({store:{s,up,toast},go}){
                 return(
                   <div
                     key={l.id}
-                    className="bg-canvas border border-line/70 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4 transition-all hover:border-plum-400/50 shadow-soft"
+                    className="bg-canvas border border-line/70 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 transition-all hover:border-plum-400/50 shadow-soft"
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 mb-1">
+                    {/* Blok Konten: Status, Nama Alat Penuh, Rincian */}
+                    <div className="w-full md:flex-1 min-w-0 space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Badge t={isApprove?'warn':'ok'}>
                           {isApprove?'Pengajuan Baru':'Siap Serah-Terima'}
                         </Badge>
-                        <span className="text-[11px] font-mono text-plum-500 font-semibold">
+                        <span className="text-xs font-mono text-plum-500 font-semibold shrink-0">
                           #PINJAM-{String(l.id).slice(-4)}
                         </span>
                       </div>
-                      <p className="font-bold text-base text-plum-900 leading-snug truncate">
+
+                      <h3 className="font-extrabold text-base text-plum-900 leading-snug whitespace-normal break-words">
                         {l.tool}
-                      </p>
-                      <p className="text-xs text-plum-700 font-medium mt-1">
-                        Pemohon: <b className="text-plum-900">{l.who}</b> • Jumlah: <b className="text-plum-900">{l.qty} Unit</b>
-                      </p>
-                      <p className="text-[11px] text-plum-500 mt-1">
-                        Diajukan: {l.date} • Keperluan: {l.purpose||'Praktikum Modul'}
-                      </p>
+                      </h3>
+
+                      <div className="text-xs text-plum-700 font-medium space-y-0.5">
+                        <p className="whitespace-normal break-words">
+                          Pemohon: <b className="text-plum-900">{l.who}</b> • Jumlah: <b className="text-plum-900">{l.qty} Unit</b>
+                        </p>
+                        <p className="text-plum-500 whitespace-normal break-words">
+                          Diajukan: {l.date} • Keperluan: <span className="text-plum-800 font-semibold">{l.purpose||'Praktikum Modul'}</span>
+                        </p>
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    {/* Blok Tombol Aksi: Di paling bawah pada layar ponsel */}
+                    <div className="w-full md:w-auto pt-3 md:pt-0 border-t md:border-0 border-line/50 shrink-0">
                       {isApprove?(
-                        <>
-                          <Btn v="ok" onClick={()=>handleApprove(l)}>
+                        <div className="flex items-center gap-2 w-full md:w-auto">
+                          <Btn v="ok" onClick={()=>handleApprove(l)} className="flex-1 md:flex-initial min-h-[44px] sm:min-h-[38px] px-4">
                             Setujui
                           </Btn>
-                          <Btn v="bad" onClick={()=>setRejectModal(l)}>
+                          <Btn v="bad" onClick={()=>setRejectModal(l)} className="flex-1 md:flex-initial min-h-[44px] sm:min-h-[38px] px-4">
                             Tolak
                           </Btn>
-                        </>
+                        </div>
                       ):(
-                        <Btn v="dark" onClick={()=>setQrModal(l)}>
+                        <Btn v="dark" onClick={()=>setQrModal(l)} className="w-full md:w-auto min-h-[44px] sm:min-h-[38px] px-4 justify-center">
                           <QrCode size={14}/> Serah-Terima QR
                         </Btn>
                       )}
@@ -211,7 +239,7 @@ export default function Dashboard({store:{s,up,toast},go}){
               <div className="flex items-center justify-between pb-3 mb-3 border-b border-line/50 text-left text-xs">
                 <div>
                   <p className="font-extrabold text-plum-900">{qrModal.tool}</p>
-                  <p className="font-mono text-plum-500 text-[11px]">Kode Aset: {qrModal.code}</p>
+                  <p className="font-mono text-plum-500 text-xs">Kode Aset: {qrModal.code}</p>
                 </div>
                 <Badge t="ok">VALID SCAN</Badge>
               </div>

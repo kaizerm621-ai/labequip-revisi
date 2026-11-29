@@ -4,6 +4,7 @@ import {
   Layers,Send,Check,Boxes,Filter,AlertCircle,Info,Calendar
 } from 'lucide-react'
 import {Card,Badge,Btn,SearchBox,Tabs,PageHead,Pager,Modal,Drawer,SafeImage,Field,EmptyState} from '../../components/ui.jsx'
+import {calculateStudentFine} from '../../store.js'
 
 const cats=['Semua','Alat Ukur','Mikrokontroler','Jaringan','Komputer & Proyektor']
 const availabilityFilters=[
@@ -33,7 +34,7 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
     r.meta?.includes(student.nim)||
     r.who===student.name
   )
-  const totalFine=myReturns.reduce((sum,r)=>sum+(Number(r.fine)||0),0)
+  const totalFine=calculateStudentFine(s, student)
 
   // Default dates
   const todayStr=new Date().toISOString().split('T')[0]
@@ -165,6 +166,14 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
         type:'approved',
         link:'m-peminjaman'
       })
+      addNotification({
+        target:'laboran',
+        who:'Kelompok 2',
+        title:'Pengajuan Peminjaman Baru',
+        message:`${student.name} mengajukan peminjaman ${activeAsset.name} (${qtyNum} Unit) untuk diverifikasi.`,
+        type:'reminder',
+        link:'peminjaman'
+      })
     }
 
     if(toast) toast(`Pengajuan ${activeAsset.name} (${qtyNum} unit) berhasil dikirim.`, 'ok', 'Pengajuan Terkirim')
@@ -192,6 +201,7 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
           <SearchBox
             value={q}
             onChange={setQ}
+            ariaLabel="Cari katalog alat praktikum"
             ph="Cari nama alat, kode aset (misal: ELK-OSC-001), atau rak..."
           />
 
@@ -204,7 +214,7 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
                 <button
                   key={k}
                   onClick={()=>setAvailFilter(k)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all duration-150 ease-out cursor-pointer active:scale-[0.98] select-none ${
+                  className={`px-3.5 py-1.5 min-h-[38px] rounded-full text-xs font-bold transition-all duration-150 ease-out cursor-pointer active:scale-[0.98] select-none ${
                     availFilter===k
                       ?'bg-plum-800 text-white shadow-xs hover:bg-plum-900 hover:text-white border border-transparent'
                       :'bg-white text-plum-800 border border-line/80 hover:bg-panel hover:text-plum-900 hover:border-plum-400/60'
@@ -265,7 +275,7 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
 
                 {/* Card Content */}
                 <div className="p-5 flex-1 flex flex-col">
-                  <div className="flex items-center justify-between text-[11px] mb-2">
+                  <div className="flex items-center justify-between text-xs mb-2">
                     <span className="font-mono font-bold text-plum-700 bg-panel px-2.5 py-0.5 rounded-md border border-line/40 tabular-nums">
                       {a.code}
                     </span>
@@ -347,7 +357,7 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
                   ?'Alat sedang dalam perbaikan dan kalibrasi vendor.'
                   :'Stok saat ini kosong (sedang dipinjam penuh).'}
               </p>
-              <p className="text-[11px] text-amber-800 mt-1">
+              <p className="text-xs text-amber-800 mt-1">
                 Silakan pilih alat sejenis di katalog atau hubungi asisten laboran.
               </p>
             </div>
@@ -367,11 +377,11 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
             {/* Quick Status Bar */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-white border border-line/70 shadow-soft">
               <div>
-                <p className="text-[11px] font-bold text-plum-500 uppercase tracking-wide">Lokasi Penyimpanan</p>
+                <p className="text-xs font-bold text-plum-500 uppercase tracking-wide">Lokasi Penyimpanan</p>
                 <p className="text-[0.8125rem] font-bold text-plum-900 mt-1 leading-snug">{activeAsset.loc}</p>
               </div>
               <div>
-                <p className="text-[11px] font-bold text-plum-500 uppercase tracking-wide">Kondisi Fisik</p>
+                <p className="text-xs font-bold text-plum-500 uppercase tracking-wide">Kondisi Fisik</p>
                 <p className="text-[0.8125rem] font-bold text-emerald-700 mt-1 leading-snug">{activeAsset.cond}</p>
               </div>
             </div>
@@ -454,7 +464,7 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
             <div className="p-3.5 rounded-xl bg-panel border border-line/60 flex items-center justify-between text-xs">
               <div>
                 <p className="font-extrabold text-plum-900">{activeAsset.name}</p>
-                <p className="text-plum-600 font-mono text-[11px] mt-0.5">Kode: {activeAsset.code} • {activeAsset.loc}</p>
+                <p className="text-plum-600 font-mono text-xs mt-0.5">Kode: {activeAsset.code} • {activeAsset.loc}</p>
               </div>
               <Badge t="ok">{activeAsset.stock} Unit Tersedia</Badge>
             </div>
@@ -539,7 +549,7 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
                 className={`mt-1 w-full rounded-xl border p-3 text-sm font-medium outline-none transition-all duration-150 placeholder:text-plum-400 ${formErrors.purpose?'border-rose-500 bg-rose-50/40 focus:border-rose-600 animate-shake':'border-line bg-white focus:border-plum-600 text-plum-900'}`}
               />
               {formErrors.purpose&&(
-                <p className="text-[11px] font-semibold text-rose-600 mt-1 animate-shake">{formErrors.purpose}</p>
+                <p className="text-xs font-semibold text-rose-600 mt-1 animate-shake">{formErrors.purpose}</p>
               )}
             </label>
 
@@ -551,7 +561,7 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
                 value={form.notes}
                 onChange={e=>setForm({...form,notes:e.target.value})}
                 placeholder="Contoh: Memerlukan kabel jumper tambahan male-female"
-                className="mt-1 w-full rounded-xl border border-line bg-white px-3.5 py-2 text-sm font-medium outline-none text-plum-900 focus:border-plum-600 transition placeholder:text-plum-400"
+                className="mt-1 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 min-h-[44px] text-sm font-medium outline-none text-plum-900 focus:border-plum-600 transition placeholder:text-plum-400"
               />
             </label>
 

@@ -5,6 +5,7 @@ import {
   Wrench,ArrowRight,Copy,Check
 } from 'lucide-react'
 import {Card,Badge,Btn,SafeImage,Modal,DeadlineBadge} from '../../components/ui.jsx'
+import {calculateStudentFine} from '../../store.js'
 
 export default function MhsBeranda({store:{s,toast},go}){
   const student=s.auth?.name
@@ -32,7 +33,7 @@ export default function MhsBeranda({store:{s,toast},go}){
     r.meta?.includes(student.nim)||
     r.who===student.name
   )
-  const totalFine=myReturns.reduce((sum,r)=>sum+(Number(r.fine)||0),0)
+  const totalFine=calculateStudentFine(s, student)
 
   // Nearest deadline
   const nearestDueLoan=borrowedLoans.length>0 ? borrowedLoans[0] : readyLoans[0]
@@ -94,7 +95,7 @@ export default function MhsBeranda({store:{s,toast},go}){
         <div>
           <div className="flex items-center gap-2 mb-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 animate-pulse"/>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-plum-600">
+            <span className="text-xs font-bold uppercase tracking-wider text-plum-600">
               Portal Layanan Laboratorium Terpadu
             </span>
           </div>
@@ -125,7 +126,7 @@ export default function MhsBeranda({store:{s,toast},go}){
             >
               <div>
                 <div className="flex items-center justify-between mb-4">
-                  <span className="text-[11px] font-bold text-plum-500 uppercase tracking-wider">
+                  <span className="text-xs font-bold text-plum-500 uppercase tracking-wider">
                     {m.title}
                   </span>
                   <div className="w-9 h-9 rounded-2xl bg-panel grid place-items-center text-plum-700 group-hover:bg-plum-600 group-hover:text-white transition">
@@ -209,7 +210,7 @@ export default function MhsBeranda({store:{s,toast},go}){
                         <p className="text-xs text-plum-600 mt-0.5">
                           Jumlah: <span className="font-bold text-plum-800">{loan.qty} Unit</span> • Tenggat: <span className="font-bold text-plum-900">{loan.dueDate||'Sesuai SOP'}</span>
                         </p>
-                        <p className="text-[11px] text-plum-500 flex items-center gap-1 mt-1">
+                        <p className="text-xs text-plum-500 flex items-center gap-1 mt-1">
                           <MapPin size={11} className="shrink-0 text-plum-400"/> {asset?.loc||'Loket Pelayanan Lab'}
                         </p>
                       </div>
@@ -219,7 +220,7 @@ export default function MhsBeranda({store:{s,toast},go}){
                       <Btn
                         v={isReady?'dark':'ghost'}
                         onClick={()=>setQrModal(loan)}
-                        className="w-full sm:w-auto text-xs py-2 shadow-xs"
+                        className="w-full sm:w-auto text-xs min-h-[44px] py-2 shadow-xs"
                       >
                         <QrCode size={14}/> Tampilkan QR
                       </Btn>
@@ -243,32 +244,32 @@ export default function MhsBeranda({store:{s,toast},go}){
             </div>
             <div className="space-y-3 text-xs text-plum-800">
               <div className="flex items-start gap-3 bg-white p-3.5 rounded-xl border border-line/50">
-                <div className="w-6 h-6 rounded-full bg-plum-700 text-white font-black grid place-items-center shrink-0 text-[11px]">
+                <div className="w-6 h-6 rounded-full bg-plum-700 text-white font-black grid place-items-center shrink-0 text-xs">
                   1
                 </div>
                 <div>
                   <p className="font-extrabold text-plum-900">Pilih Alat & Ajukan Jadwal</p>
-                  <p className="text-plum-600 text-[11px] mt-0.5">Buka katalog, periksa ketersediaan stok, dan kirim formulir keperluan praktikum.</p>
+                  <p className="text-plum-600 text-xs mt-0.5">Buka katalog, periksa ketersediaan stok, dan kirim formulir keperluan praktikum.</p>
                 </div>
               </div>
 
               <div className="flex items-start gap-3 bg-white p-3.5 rounded-xl border border-line/50">
-                <div className="w-6 h-6 rounded-full bg-plum-700 text-white font-black grid place-items-center shrink-0 text-[11px]">
+                <div className="w-6 h-6 rounded-full bg-plum-700 text-white font-black grid place-items-center shrink-0 text-xs">
                   2
                 </div>
                 <div>
                   <p className="font-extrabold text-plum-900">Validasi Laboran & Tiket QR</p>
-                  <p className="text-plum-600 text-[11px] mt-0.5">Saat pengajuan disetujui, tunjukkan tiket QR digital di loket serah-terima fisik laboratorium.</p>
+                  <p className="text-plum-600 text-xs mt-0.5">Saat pengajuan disetujui, tunjukkan tiket QR digital di loket serah-terima fisik laboratorium.</p>
                 </div>
               </div>
 
               <div className="flex items-start gap-3 bg-white p-3.5 rounded-xl border border-line/50">
-                <div className="w-6 h-6 rounded-full bg-plum-700 text-white font-black grid place-items-center shrink-0 text-[11px]">
+                <div className="w-6 h-6 rounded-full bg-plum-700 text-white font-black grid place-items-center shrink-0 text-xs">
                   3
                 </div>
                 <div>
                   <p className="font-extrabold text-plum-900">Kembalikan Tepat Waktu</p>
-                  <p className="text-plum-600 text-[11px] mt-0.5">Pastikan kelengkapan probe dan kabel utuh sesuai SOP untuk menghindari denda keterlambatan.</p>
+                  <p className="text-plum-600 text-xs mt-0.5">Pastikan kelengkapan probe dan kabel utuh sesuai SOP untuk menghindari denda keterlambatan.</p>
                 </div>
               </div>
             </div>
@@ -308,7 +309,7 @@ export default function MhsBeranda({store:{s,toast},go}){
               <div className="flex justify-between items-center pb-3 mb-3 border-b border-line/60 text-left text-xs">
                 <div>
                   <p className="font-extrabold text-plum-900">{qrModal.tool}</p>
-                  <p className="text-[11px] font-mono text-plum-500">ID: #PINJAM-{String(qrModal.id).slice(-4)} • {qrModal.code}</p>
+                  <p className="text-xs font-mono text-plum-500">ID: #PINJAM-{String(qrModal.id).slice(-4)} • {qrModal.code}</p>
                 </div>
                 <Badge t={qrModal.st==='Siap Ambil'?'ok':'info'}>
                   {qrModal.st==='Siap Ambil'?'SIAP AMBIL':'DIPINJAM'}

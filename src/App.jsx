@@ -182,13 +182,13 @@ export default function App() {
               </div>
               <div>
                 <span className="text-2xl font-black text-plum-900 tracking-tight">LabEquip</span>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-plum-400">Lab Management MVP</p>
+                <p className="text-xs font-bold uppercase tracking-widest text-plum-400">Lab Management MVP</p>
               </div>
             </div>
 
             {/* MENU ITEMS (Strictly matching logged in role) */}
             <nav className="flex flex-col gap-1.5">
-              <p className="px-3 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-plum-400">
+              <p className="px-3 mb-1.5 text-xs font-bold uppercase tracking-wider text-plum-400">
                 {isMhs ? 'Menu Mahasiswa' : 'Menu Laboran'}
               </p>
               {navList.map(([k, label, Icon]) => {
@@ -214,18 +214,20 @@ export default function App() {
 
           {/* FOOTER ACTIONS — tempelkan ke bawah dalam scroll-container */}
           <div className="border-t border-line/60 pt-5 space-y-2 mt-auto">
-            <button
-              onClick={() => {
-                if (confirm('Reset semua data demo ke kondisi awal?')) {
-                  store.reset()
-                  if (store.toast) store.toast('Data demo telah dikembalikan ke kondisi awal.', 'ok', 'Reset Berhasil')
-                  go('login')
-                }
-              }}
-              className="w-full flex items-center gap-3 px-4 py-2 text-xs font-bold text-plum-600 hover:text-plum-900 hover:bg-white/60 rounded-xl transition cursor-pointer"
-            >
-              <RotateCcw size={15} /> Reset Data Demo
-            </button>
+            {!isMhs && (
+              <button
+                onClick={() => {
+                  if (confirm('Reset semua data demo ke kondisi awal?')) {
+                    store.reset()
+                    if (store.toast) store.toast('Data demo telah dikembalikan ke kondisi awal.', 'ok', 'Reset Berhasil')
+                    go('login')
+                  }
+                }}
+                className="w-full flex items-center gap-3 px-4 py-2 text-xs font-bold text-plum-600 hover:text-plum-900 hover:bg-white/60 rounded-xl transition cursor-pointer"
+              >
+                <RotateCcw size={15} /> Reset Data Demo
+              </button>
+            )}
             <button
               onClick={handleLogout}
               className="w-full flex items-center gap-3 px-4 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer"
@@ -253,9 +255,9 @@ export default function App() {
         <div className="flex items-center justify-between gap-3 mb-6 relative">
           <div className="flex items-center gap-3">
             <button
-              className="lg:hidden p-2.5 rounded-2xl bg-white border border-line/70 text-plum-800 shadow-soft cursor-pointer hover:bg-input transition-colors duration-150"
+              className="lg:hidden p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-2xl bg-white border border-line/70 text-plum-800 shadow-soft cursor-pointer hover:bg-input transition-colors duration-150"
               onClick={() => setOpen(true)}
-              aria-label="Menu"
+              aria-label="Buka Menu Navigasi"
             >
               <Menu size={20} />
             </button>
@@ -279,7 +281,7 @@ export default function App() {
                 <p className="font-extrabold text-xs text-plum-900 truncate leading-tight max-w-[130px] lg:max-w-[180px]">
                   {isMhs ? student.name : 'Kelompok 2'}
                 </p>
-                <p className="text-[10px] font-semibold text-plum-500 truncate leading-tight mt-0.5">
+                <p className="text-xs font-semibold text-plum-500 truncate leading-tight mt-0.5">
                   {isMhs ? `NIM ${student.nim} • Mhs` : 'Laboran Teknik Elektro'}
                 </p>
               </div>
@@ -289,7 +291,7 @@ export default function App() {
             <button
               onClick={() => setShowNotifs(!showNotifs)}
               className={cx(
-                'relative grid place-items-center w-10 h-10 rounded-2xl border transition-all duration-150 cursor-pointer shadow-soft active:scale-[0.98]',
+                'relative grid place-items-center w-11 h-11 rounded-2xl border transition-all duration-150 cursor-pointer shadow-soft active:scale-[0.98]',
                 showNotifs
                   ? 'bg-plum-800 text-white border-plum-800'
                   : 'bg-white border-line/70 text-plum-800 hover:text-plum-950 hover:border-plum-400/60'
@@ -298,7 +300,7 @@ export default function App() {
             >
               <Bell size={18} />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-bold grid place-items-center border-2 border-white shadow-xs">
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-xs font-bold grid place-items-center border-2 border-white shadow-xs">
                   {unreadCount}
                 </span>
               )}
@@ -311,15 +313,15 @@ export default function App() {
                   <div className="flex items-center gap-2">
                     <span className="font-extrabold text-sm text-plum-900">Notifikasi</span>
                     {unreadCount > 0 && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                      <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
                         {unreadCount} Baru
                       </span>
                     )}
                   </div>
                   {unreadCount > 0 && (
                     <button
-                      onClick={() => store.markAllNotificationsRead()}
-                      className="text-[11px] font-bold text-plum-600 hover:text-plum-900 hover:underline cursor-pointer"
+                      onClick={() => store.markAllNotificationsRead(isMhs ? 'mahasiswa' : 'laboran')}
+                      className="text-xs font-bold text-plum-600 hover:text-plum-900 hover:underline cursor-pointer py-1"
                     >
                       Tandai Sudah Dibaca
                     </button>
@@ -328,8 +330,13 @@ export default function App() {
 
                 <div className="max-h-80 overflow-y-auto space-y-2.5 pr-1">
                   {notifications.length === 0 ? (
-                    <div className="text-center py-8 text-xs text-plum-400">
-                      Tidak ada notifikasi saat ini.
+                    <div className="text-center py-8 px-4 space-y-1">
+                      <p className="text-xs font-bold text-plum-700">Tidak ada notifikasi saat ini</p>
+                      <p className="text-xs text-plum-500">
+                        {isMhs
+                          ? 'Pembaruan status peminjaman dan pengingat tenggat akan muncul di sini.'
+                          : 'Pengajuan peminjaman baru dan tugas verifikasi akan muncul di sini.'}
+                      </p>
                     </div>
                   ) : (
                     notifications.map(n => (
@@ -340,7 +347,7 @@ export default function App() {
                           if (n.link) go(n.link)
                         }}
                         className={cx(
-                          'p-3 rounded-xl border transition text-left cursor-pointer flex items-start gap-3 relative',
+                          'p-3 rounded-xl border transition text-left cursor-pointer flex items-start gap-3 relative min-h-[44px]',
                           n.read
                             ? 'bg-canvas/50 border-line/50 hover:bg-canvas'
                             : 'bg-plum-50/40 border-plum-200 hover:bg-plum-50/80'
@@ -365,10 +372,10 @@ export default function App() {
                           <p className="font-bold text-xs text-plum-900 leading-tight">
                             {n.title}
                           </p>
-                          <p className="text-[11px] text-plum-600/90 mt-1 leading-snug">
+                          <p className="text-xs text-plum-600/90 mt-1 leading-snug">
                             {n.message}
                           </p>
-                          <p className="text-[10px] text-plum-400 font-medium mt-1.5">
+                          <p className="text-xs text-plum-400 font-medium mt-1.5">
                             {n.time}
                           </p>
                         </div>
@@ -382,10 +389,10 @@ export default function App() {
 
                 <div className="pt-3 mt-3 border-t border-line/50 text-center">
                   <button
-                    onClick={() => go('m-peminjaman')}
-                    className="text-xs font-bold text-plum-600 hover:text-plum-900 inline-flex items-center gap-1 cursor-pointer"
+                    onClick={() => go(isMhs ? 'm-peminjaman' : 'peminjaman')}
+                    className="text-xs font-bold text-plum-600 hover:text-plum-900 inline-flex items-center gap-1 cursor-pointer min-h-[36px] px-2"
                   >
-                    Buka Peminjaman Saya <ArrowRight size={13} />
+                    {isMhs ? 'Buka Peminjaman Saya' : 'Buka Antrean Peminjaman'} <ArrowRight size={13} />
                   </button>
                 </div>
               </div>

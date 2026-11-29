@@ -95,8 +95,8 @@ export const seed={
    tool:'Kit IoT ESP32 & Sensor Pack',
    qty:1,
    code:'ELK-ESP-015',
-   date:'18 Nov 2026 • 08:30 WIB',
-   dueDate:'25 Nov 2026',
+   date:'27 Nov 2026 • 08:30 WIB',
+   dueDate:'04 Des 2026',
    st:'Menunggu',
    purpose:'Praktikum Sistem Tertanam & Pemrograman IoT',
    note:'Menunggu validasi jadwal dan asisten lab'
@@ -108,24 +108,25 @@ export const seed={
    tool:'Oscilloscope TBS1000 Tektronix',
    qty:2,
    code:'ELK-OSC-001',
-   date:'17 Nov 2026 • 13:00 WIB',
-   dueDate:'24 Nov 2026',
+   date:'26 Nov 2026 • 13:00 WIB',
+   dueDate:'03 Des 2026',
    st:'Siap Ambil',
    purpose:'Demonstrasi Kuliah Sinyal & Sistem',
    note:'Alat sudah disiapkan di meja verifikasi Lab'
   },
   {
    id:3,
+   returnId:'#RET-2026-044',
    who:'Ahmad Fauzi',
    meta:'NIM: 220102045 • Mahasiswa',
    tool:'Multimeter Digital Fluke 87V',
    qty:1,
    code:'INS-MUL-004',
-   date:'15 Nov – 22 Nov 2026',
-   dueDate:'22 Nov 2026',
+   date:'13 Nov 2026 • 10:00 WIB',
+   dueDate:'20 Nov 2026',
    st:'Dipinjam',
    purpose:'Tugas Mandiri Instrumentasi Elektronika',
-   note:'Tenggat 22 Nov 2026 (6 Hari Lagi)'
+   note:'Peminjaman melewati batas waktu SOP • Menunggu pengembalian fisik di loket'
   },
   {
    id:4,
@@ -147,8 +148,8 @@ export const seed={
    tool:'Proyektor Epson EB-X500',
    qty:1,
    code:'MUL-PRJ-002',
-   date:'28 Nov 2026 • 09:00 WIB',
-   dueDate:'28 Nov 2026 (17:00 WIB)',
+   date:'27 Nov 2026 • 09:00 WIB',
+   dueDate:'27 Nov 2026 (16:00 WIB)',
    st:'Siap Ambil',
    purpose:'Seminar Hasil Praktikum Terpadu Lab PTI',
    note:'Telah disetujui Laboran • Silakan tunjukkan QR di loket'
@@ -162,8 +163,8 @@ export const seed={
    tool:'Multimeter Digital Fluke 87V',
    code:'INS-MUL-004',
    qty:'1 Unit • Rak A-04',
-   due:'Tenggat 22 Nov 2026',
-   back:'Kembali 22 Nov 2026',
+   due:'Tenggat 20 Nov 2026',
+   back:'Kembali 20 Nov 2026',
    cond:'Kondisi Baik (Lolos Scan QR)',
    st:'Selesai',
    fine:0
@@ -176,10 +177,10 @@ export const seed={
    code:'ELK-ESP-015',
    qty:'1 Unit • Lab Elektronika',
    due:'Tenggat 20 Nov 2026',
-   back:'Kembali 23 Nov 2026',
-   cond:'1 Unit Sensor Retak / Hilang',
-   st:'Terlambat',
-   fine:15000
+   back:'Kembali 20 Nov 2026',
+   cond:'Kondisi Baik (Lolos Scan QR)',
+   st:'Selesai',
+   fine:0
   },
   {
    id:'#RET-2026-040',
@@ -188,8 +189,8 @@ export const seed={
    tool:'Oscilloscope TBS1000 Tektronix',
    code:'ELK-OSC-001',
    qty:'1 Unit • Lab Instrumentasi',
-   due:'Tenggat 14 Nov 2026',
-   back:'Kembali 14 Nov 2026',
+   due:'Tenggat 13 Nov 2026',
+   back:'Kembali 13 Nov 2026',
    cond:'Lengkap dengan 2 probe dan kabel power',
    st:'Selesai',
    fine:0
@@ -201,11 +202,25 @@ export const seed={
    tool:'Oscilloscope TBS1000 Tektronix',
    code:'ELK-OSC-001',
    qty:'2 Unit • Lab Instrumentasi',
-   due:'Tenggat 21 Nov 2026',
-   back:'Serah-terima 16:00 WIB',
+   due:'Tenggat 27 Nov 2026 (Hari Ini)',
+   back:'Kembali Hari Ini • Serah-terima 16:00 WIB',
    cond:'Menunggu Scan QR Pengembalian',
    st:'Menunggu',
    fine:0
+  },
+  {
+   id:'#RET-2026-044',
+   loanId:3,
+   who:'Ahmad Fauzi',
+   meta:'NIM: 220102045 • Mahasiswa',
+   tool:'Multimeter Digital Fluke 87V',
+   code:'INS-MUL-004',
+   qty:'1 Unit • Rak A-04',
+   due:'Tenggat 20 Nov 2026',
+   back:'Sedang Dipinjam (Menunggu Loket)',
+   cond:'Sedang Dipinjam • Menunggu Scan QR di Loket',
+   st:'Terlambat',
+   fine:35000
   }
  ],
  reports:[
@@ -256,7 +271,7 @@ export const seed={
    who:'Ahmad Fauzi',
    title:'Peminjaman Disetujui Laboran',
    message:'Pengajuan Proyektor Epson EB-X500 telah disetujui. Silakan tunjukkan tiket QR di loket serah-terima.',
-   time:'28 Nov 2026 • 09:15 WIB',
+   time:'27 Nov 2026 • 09:15 WIB',
    read:false,
    type:'approved',
    link:'m-peminjaman'
@@ -266,8 +281,8 @@ export const seed={
    target:'mahasiswa',
    who:'Ahmad Fauzi',
    title:'Pengingat Tenggat Pengembalian',
-   message:'Multimeter Digital Fluke 87V jatuh tempo pada 22 Nov 2026. Mohon kembalikan tepat waktu untuk menghindari denda.',
-   time:'21 Nov 2026 • 10:00 WIB',
+   message:'Multimeter Digital Fluke 87V jatuh tempo pada 20 Nov 2026. Mohon kembalikan tepat waktu untuk menghindari denda.',
+   time:'19 Nov 2026 • 10:00 WIB',
    read:false,
    type:'reminder',
    link:'m-peminjaman'
@@ -282,6 +297,50 @@ export const seed={
    read:true,
    type:'report',
    link:'m-riwayat'
+  },
+  {
+   id:101,
+   target:'laboran',
+   who:'Kelompok 2',
+   title:'Pengajuan Peminjaman Baru (#PINJAM-1)',
+   message:'Ahmad Fauzi mengajukan peminjaman Kit IoT ESP32 & Sensor Pack (1 Unit) dan menunggu verifikasi Laboran.',
+   time:'27 Nov 2026 • 08:30 WIB',
+   read:false,
+   type:'reminder',
+   link:'peminjaman'
+  },
+  {
+   id:102,
+   target:'laboran',
+   who:'Kelompok 2',
+   title:'Menunggu Serah-Terima QR (#PINJAM-2 & #PINJAM-5)',
+   message:'2 peminjaman telah disetujui dan siap diproses melalui loket serah-terima QR.',
+   time:'27 Nov 2026 • 09:15 WIB',
+   read:false,
+   type:'approved',
+   link:'peminjaman'
+  },
+  {
+   id:103,
+   target:'laboran',
+   who:'Kelompok 2',
+   title:'Pengembalian Terlambat (#RET-2026-044)',
+   message:'Multimeter Digital Fluke 87V oleh Ahmad Fauzi melewati tenggat 20 Nov 2026 (estimasi denda Rp 35.000).',
+   time:'27 Nov 2026 • 10:00 WIB',
+   read:false,
+   type:'reminder',
+   link:'pengembalian'
+  },
+  {
+   id:104,
+   target:'laboran',
+   who:'Kelompok 2',
+   title:'Laporan Kendala Alat (#LKP-2026-012)',
+   message:'Ahmad Fauzi melaporkan kerusakan soket sensor DHT22 pada Kit IoT ESP32 & Sensor Pack.',
+   time:'23 Nov 2026 • 13:45 WIB',
+   read:true,
+   type:'report',
+   link:'laporan'
   }
  ],
  settings:{
@@ -296,6 +355,18 @@ export const seed={
   theme:'Terang',
   notif:true
  }
+}
+
+export function calculateStudentFine(s, studentOrName){
+ if(!s) return 0
+ const name = typeof studentOrName === 'string' ? studentOrName : (studentOrName?.name || '')
+ const nim = typeof studentOrName === 'object' ? studentOrName?.nim : ''
+ const myReturns = (s.returns || []).filter(r =>
+  (name && r.who?.toLowerCase().includes(name.toLowerCase())) ||
+  (nim && r.meta?.includes(nim)) ||
+  (name && r.who === name)
+ )
+ return myReturns.reduce((sum, r) => sum + (Number(r.fine) || 0), 0)
 }
 
 export function useStore(){
@@ -318,11 +389,117 @@ export function useStore(){
    const saved=localStorage.getItem(KEY)
    if(!saved) return seed
    const parsed=JSON.parse(saved)
+   const baseReturns = (parsed.returns || seed.returns).map(r => {
+    if (r.id === '#RET-2026-040') {
+     return { ...r, due: 'Tenggat 13 Nov 2026', back: 'Kembali 13 Nov 2026' }
+    }
+    if (r.id === '#RET-2026-041') {
+     return { ...r, due: 'Tenggat 20 Nov 2026', back: 'Kembali 20 Nov 2026' }
+    }
+    if (r.id === '#RET-2026-042') {
+     return { ...r, st: 'Selesai', fine: 0, back: 'Kembali 20 Nov 2026', cond: 'Kondisi Baik (Lolos Scan QR)' }
+    }
+    if (r.id === '#RET-2026-043') {
+     return {
+      ...r,
+      due: 'Tenggat 27 Nov 2026 (Hari Ini)',
+      back: 'Kembali Hari Ini • Serah-terima 16:00 WIB',
+      cond: 'Menunggu Scan QR Pengembalian',
+      st: 'Menunggu',
+      fine: 0
+     }
+    }
+    if (r.id === '#RET-2026-044' || r.loanId === 3) {
+     return {
+      ...r,
+      due: 'Tenggat 20 Nov 2026',
+      fine: 35000
+     }
+    }
+    return r
+   })
+   const hasRet44 = baseReturns.some(r => r.id === '#RET-2026-044' || r.loanId === 3)
+   const normalizedReturns = (hasRet44 ? baseReturns : [...baseReturns, seed.returns.find(r => r.id === '#RET-2026-044')].filter(Boolean)).map(r => {
+    // T04 / B16: Jika sudah ada konfirmasi kembali fisik, status retur adalah Selesai (bukan Terlambat / Proses Kembali)
+    if (r.back?.startsWith('Kembali') && r.st === 'Terlambat') {
+     return { ...r, st: 'Selesai' }
+    }
+    return r
+   })
+   const loans = (parsed.loans || seed.loans).map(l => {
+    if (l.id === 1 && (l.dueDate === '25 Nov 2026' || l.date?.includes('18 Nov'))) {
+     return {
+      ...l,
+      date: '27 Nov 2026 • 08:30 WIB',
+      dueDate: '04 Des 2026',
+      note: 'Menunggu validasi jadwal dan asisten lab'
+     }
+    }
+    if (l.id === 2 && l.dueDate === '24 Nov 2026') {
+     return {
+      ...l,
+      date: '26 Nov 2026 • 13:00 WIB',
+      dueDate: '03 Des 2026',
+      note: 'Alat sudah disiapkan di meja verifikasi Lab'
+     }
+    }
+    if (l.id === 3) {
+     return {
+      ...l,
+      returnId: '#RET-2026-044',
+      date: '13 Nov 2026 • 10:00 WIB',
+      dueDate: '20 Nov 2026',
+      note: 'Peminjaman melewati batas waktu SOP • Menunggu pengembalian fisik di loket'
+     }
+    }
+    if (l.id === 5 && (l.date?.includes('28 Nov') || l.dueDate?.includes('28 Nov') || l.dueDate?.includes('17:00'))) {
+     return {
+      ...l,
+      date: '27 Nov 2026 • 09:00 WIB',
+      dueDate: '27 Nov 2026 (16:00 WIB)',
+      note: 'Telah disetujui Laboran • Silakan tunjukkan QR di loket'
+     }
+    }
+    return l
+   })
+
+   // T01 / B04: Sinkronkan pinjaman aktif ke daftar pengembalian jika belum tercatat
+   const returns = [...normalizedReturns]
+   loans.filter(l => l.st === 'Dipinjam').forEach(l => {
+    const existing = returns.find(r => r.loanId === l.id)
+    if (!existing) {
+     const newRetId = `#RET-2026-${String(45 + returns.length).padStart(3, '0')}`
+     l.returnId = newRetId
+     returns.unshift({
+      id: newRetId,
+      loanId: l.id,
+      who: l.who,
+      meta: l.meta || 'Mahasiswa PTI',
+      tool: l.tool,
+      code: l.code || '-',
+      qty: `${l.qty || 1} Unit`,
+      due: `Tenggat ${l.dueDate || '7 Hari SOP'}`,
+      back: 'Sedang Dipinjam (Menunggu Loket)',
+      cond: 'Sedang Dipinjam • Menunggu Scan QR di Loket',
+      st: 'Menunggu',
+      fine: 0
+     })
+    } else if (!l.returnId) {
+     l.returnId = existing.id
+    }
+   })
+   const baseNotifs = parsed.notifications || seed.notifications
+   const hasLaboranNotif = baseNotifs.some(n => n.target === 'laboran')
+   const notifications = hasLaboranNotif
+    ? baseNotifs
+    : [...seed.notifications.filter(n => n.target === 'laboran'), ...baseNotifs]
    return {
     ...seed,
     ...parsed,
+    returns,
+    loans,
     student:seed.student,
-    notifications:parsed.notifications||seed.notifications
+    notifications
    }
   }catch{
    return seed
@@ -342,7 +519,7 @@ export function useStore(){
    ...p,
    notifications:[
     {
-     id:Date.now(),
+     id:`${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
      time:new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+' WIB',
      read:false,
      ...notif
@@ -359,10 +536,10 @@ export function useStore(){
   }))
  }
 
- const markAllNotificationsRead=()=>{
+ const markAllNotificationsRead=(target)=>{
   set(p=>({
    ...p,
-   notifications:(p.notifications||[]).map(n=>({...n,read:true}))
+   notifications:(p.notifications||[]).map(n=>(!target || n.target===target)?{...n,read:true}:n)
   }))
  }
 

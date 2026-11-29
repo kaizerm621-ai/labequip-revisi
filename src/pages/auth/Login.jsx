@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useState, useEffect} from 'react'
 import {
   GraduationCap,User,Lock,Eye,EyeOff,
   Boxes,QrCode,Clock,Wrench,ArrowRight,
@@ -36,6 +36,10 @@ const CREDS={
 
 export default function Login({store,onSuccess}){
   const {s,login,toast}=store||{}
+
+  useEffect(()=>{
+    window.scrollTo(0,0)
+  },[])
 
   const [identifier,setIdentifier]=useState('')
   const [password,setPassword]=useState('')
@@ -95,16 +99,16 @@ export default function Login({store,onSuccess}){
 
   /* ─────────────── FOCUS CLASS ─────────────── */
   const focusRing='focus:border-plum-600 focus:ring-2 focus:ring-plum-600/15 focus:bg-white'
-  const inputBase ='w-full border rounded-xl text-sm font-medium outline-none transition-all duration-150 text-plum-900 placeholder:text-plum-400'
+  const inputBase ='w-full border rounded-xl text-sm font-medium outline-none transition-all duration-150 text-plum-900 placeholder:text-plum-400 min-h-[44px]'
 
   return(
     /* Latar seluruh halaman = canvas LabEquip */
     <div className="min-h-screen w-full flex flex-col lg:flex-row font-sans bg-canvas selection:bg-plum-900 selection:text-panel">
 
       {/* ═══════════════════════════════════════════════════════
-          KOLOM KIRI — plum-900 gelap, aksen panel/line LabEquip
+          KOLOM KIRI — plum-900 gelap, aksen panel/line LabEquip (order-2 di mobile agar form tampil pertama)
           ═══════════════════════════════════════════════════════ */}
-      <div className="relative w-full lg:w-[48%] xl:w-[45%] bg-plum-900 text-white flex flex-col justify-between p-7 sm:p-10 lg:p-14 overflow-hidden">
+      <div className="order-2 lg:order-1 relative w-full lg:w-[48%] xl:w-[45%] bg-plum-900 text-white flex flex-col justify-between p-6 sm:p-10 lg:p-14 overflow-hidden">
 
         <div className="relative z-10">
 
@@ -118,7 +122,7 @@ export default function Login({store,onSuccess}){
               <span className="text-xl sm:text-2xl font-black tracking-tight text-white block leading-tight">
                 LabEquip PTI
               </span>
-              <span className="text-[11px] font-semibold text-plum-400 tracking-wider uppercase">
+              <span className="text-xs font-semibold text-plum-400 tracking-wider uppercase">
                 Universitas Sulawesi Barat
               </span>
             </div>
@@ -154,7 +158,7 @@ export default function Login({store,onSuccess}){
                   </div>
                   <div>
                     <p className="text-xs sm:text-sm font-bold text-white">{item.title}</p>
-                    <p className="text-[11px] sm:text-xs text-plum-400 leading-snug mt-0.5">{item.desc}</p>
+                    <p className="text-xs text-plum-400 leading-snug mt-0.5">{item.desc}</p>
                   </div>
                 </div>
               )
@@ -163,7 +167,7 @@ export default function Login({store,onSuccess}){
         </div>
 
         {/* Footer kiri */}
-        <div className="relative z-10 pt-8 mt-8 border-t border-line/20 flex items-center justify-between text-[11px] text-plum-400">
+        <div className="relative z-10 pt-8 mt-8 border-t border-line/20 flex items-center justify-between text-xs text-plum-400">
           <span>Laboratorium Terpadu Teknik Elektro & PTI</span>
           <span className="font-mono text-plum-300 font-semibold">v1.2</span>
         </div>
@@ -182,13 +186,13 @@ export default function Login({store,onSuccess}){
       </div>
 
       {/* ═══════════════════════════════════════════════════════
-          KOLOM KANAN — canvas (krim hangat), kartu putih bersih
+          KOLOM KANAN — canvas (krim hangat), kartu putih bersih (order-1 di mobile agar langsung tampak di layar pertama)
           ═══════════════════════════════════════════════════════ */}
-      <div className="w-full lg:w-[52%] xl:w-[55%] flex flex-col justify-between p-5 sm:p-8 lg:p-12 xl:p-14">
+      <div className="order-1 lg:order-2 w-full lg:w-[52%] xl:w-[55%] flex flex-col justify-between p-4 sm:p-8 lg:p-12 xl:p-14">
 
         {/* Kartu Form Login */}
-        <div className="w-full max-w-[420px] mx-auto my-auto py-4">
-          <div className="bg-white rounded-card shadow-soft border border-line p-7 sm:p-9">
+        <div className="w-full max-w-[420px] mx-auto my-auto py-2 sm:py-4">
+          <div className="bg-white rounded-card shadow-soft border border-line p-6 sm:p-9">
 
             {/* Ikon di atas judul */}
             <div className="w-14 h-14 rounded-2xl bg-plum-900 text-panel flex items-center justify-center mx-auto mb-5 shadow-md">
@@ -206,7 +210,7 @@ export default function Login({store,onSuccess}){
 
               {/* Error Global */}
               {errors.form&&(
-                <div className="text-[11px] font-semibold text-bad bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 animate-shake">
+                <div className="text-xs font-semibold text-bad bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 animate-shake">
                   {errors.form}
                 </div>
               )}
@@ -235,7 +239,7 @@ export default function Login({store,onSuccess}){
                   />
                 </div>
                 {errors.identifier&&(
-                  <p className="text-[11px] font-semibold text-bad mt-1 animate-shake">{errors.identifier}</p>
+                  <p className="text-xs font-semibold text-bad mt-1 animate-shake">{errors.identifier}</p>
                 )}
               </div>
 
@@ -246,7 +250,7 @@ export default function Login({store,onSuccess}){
                   <button
                     type="button"
                     onClick={()=>{ if(toast) toast('Hubungi Teknisi Lab PTI untuk reset kata sandi akun Anda.','info','Lupa Sandi') }}
-                    className="text-[11px] font-semibold text-plum-600 hover:text-plum-900 hover:underline cursor-pointer transition-colors duration-120"
+                    className="text-xs font-semibold text-plum-600 hover:text-plum-900 hover:underline cursor-pointer transition-colors duration-120 py-1"
                   >
                     Lupa password?
                   </button>
@@ -262,7 +266,7 @@ export default function Login({store,onSuccess}){
                     placeholder="Masukkan kata sandi akun"
                     autoComplete="current-password"
                     className={cx(
-                      inputBase,'pl-10 pr-10 py-2.5 bg-input',
+                      inputBase,'pl-10 pr-11 py-2.5 bg-input',
                       errors.password
                         ?'border-bad/60 bg-red-50/40 focus:border-bad animate-shake'
                         :`border-line ${focusRing}`
@@ -271,14 +275,14 @@ export default function Login({store,onSuccess}){
                   <button
                     type="button"
                     onClick={()=>setShowPass(!showPass)}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-plum-400 hover:text-plum-600 cursor-pointer transition-colors duration-150"
+                    className="absolute inset-y-0 right-0 w-11 h-11 flex items-center justify-center text-plum-400 hover:text-plum-600 cursor-pointer transition-colors duration-150"
                     aria-label="Tampilkan atau sembunyikan kata sandi"
                   >
                     {showPass?<EyeOff size={16}/>:<Eye size={16}/>}
                   </button>
                 </div>
                 {errors.password&&(
-                  <p className="text-[11px] font-semibold text-bad mt-1 animate-shake">{errors.password}</p>
+                  <p className="text-xs font-semibold text-bad mt-1 animate-shake">{errors.password}</p>
                 )}
               </div>
 
@@ -286,7 +290,7 @@ export default function Login({store,onSuccess}){
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full mt-2 py-3 px-4 rounded-xl bg-plum-900 hover:bg-plum-800 text-white text-sm font-bold transition-all duration-150 cursor-pointer active:scale-[0.98] shadow-soft flex items-center justify-center gap-2 disabled:opacity-60"
+                className="w-full mt-2 py-3 px-4 min-h-[44px] rounded-xl bg-plum-900 hover:bg-plum-800 text-white text-sm font-bold transition-all duration-150 cursor-pointer active:scale-[0.98] shadow-soft flex items-center justify-center gap-2 disabled:opacity-60"
               >
                 {loading?(
                   <span>Memproses Login...</span>
@@ -300,7 +304,7 @@ export default function Login({store,onSuccess}){
             </form>
 
             {/* Bantuan */}
-            <p className="text-center text-[11px] text-plum-400 mt-5">
+            <p className="text-center text-xs text-plum-400 mt-5">
               Kendala akun? Hubungi{' '}
               <span className="font-semibold text-plum-600">Asisten atau Teknisi Lab PTI</span>
             </p>
@@ -318,7 +322,7 @@ export default function Login({store,onSuccess}){
               </div>
               <div>
                 <p className="text-xs font-bold text-plum-900">Lokasi Laboratorium</p>
-                <p className="text-[11px] text-plum-500 leading-snug mt-0.5">
+                <p className="text-xs text-plum-500 leading-snug mt-0.5">
                   Lab Terpadu PTI, Gedung Lab Lantai 2, Kampus Padhang-Padhang
                 </p>
               </div>
@@ -331,7 +335,7 @@ export default function Login({store,onSuccess}){
               </div>
               <div>
                 <p className="text-xs font-bold text-plum-900">Layanan Peminjaman</p>
-                <p className="text-[11px] text-plum-500 leading-snug mt-0.5">
+                <p className="text-xs text-plum-500 leading-snug mt-0.5">
                   Senin – Jumat: 08.00 – 16.00 WITA (Loket Serah Terima Alat)
                 </p>
               </div>
@@ -344,7 +348,7 @@ export default function Login({store,onSuccess}){
               </div>
               <div>
                 <p className="text-xs font-bold text-plum-900">Pusat Bantuan</p>
-                <p className="text-[11px] text-plum-500 leading-snug mt-0.5">
+                <p className="text-xs text-plum-500 leading-snug mt-0.5">
                   lab.pti@unsulbar.ac.id • Asisten Lab & Dosen Pembina
                 </p>
               </div>
@@ -352,7 +356,7 @@ export default function Login({store,onSuccess}){
 
           </div>
 
-          <p className="text-center text-[11px] text-plum-400 font-medium py-1">
+          <p className="text-center text-xs text-plum-400 font-medium py-1">
             © 2026 LabEquip • Pendidikan Teknologi Informasi — Universitas Sulawesi Barat
           </p>
         </div>

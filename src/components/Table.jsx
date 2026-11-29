@@ -5,7 +5,7 @@ export default function Table({heads,children}){
         <thead>
           <tr className="border-b border-line/60 bg-panel/30">
             {heads.map(h=>(
-              <th key={h} className="px-5 py-4 text-[11px] font-bold tracking-wider text-plum-500 uppercase">
+              <th key={h} className="px-5 py-4 text-xs font-bold tracking-wider text-plum-500 uppercase">
                 {h}
               </th>
             ))}

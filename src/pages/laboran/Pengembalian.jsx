@@ -33,10 +33,10 @@ export default function Pengembalian({store:{s,up,toast}}){
   const openProcessModal=(ret)=>{
     setActiveModal(ret)
     // Check if ret has existing fine or late status
-    const initialDays=ret.st==='Terlambat'&&ret.fine ? Math.round(ret.fine/fineLate) : 0
+    const initialDays=Number(ret.fine)>0 ? Math.round(Number(ret.fine)/fineLate) : 0
     setDays(initialDays)
     setLost(0)
-    setCondNotes(ret.cond||'Kondisi fisik baik dan probe lengkap')
+    setCondNotes(ret.cond||'Kondisi fisik baik dan lengkap')
   }
 
   const handleFinish=()=>{
@@ -46,13 +46,24 @@ export default function Pengembalian({store:{s,up,toast}}){
 
     up('returns',a=>(a||[]).map(r=>r.id===activeModal.id?{
       ...r,
-      st:isLate?'Terlambat':'Selesai',
+      st:'Selesai',
+      isLate:isLate,
       fine:totalFine,
       cond:finalCond,
       back:`Kembali ${new Date().toLocaleDateString('id-ID')} (Diverifikasi)`
     }:r))
 
-    if(toast) toast(`Pengembalian ${activeModal.id} (${activeModal.tool}) selesai diproses. ${totalFine>0?`Denda: ${rp(totalFine)}`:''}`, 'ok', 'Pengembalian Selesai')
+    // T01 / B04: Hubungkan peminjaman terkait saat pengembalian selesai
+    if(activeModal.loanId){
+      up('loans',loans=>(loans||[]).map(l=>l.id===activeModal.loanId?{
+        ...l,
+        st:'Kembali',
+        returnId:activeModal.id,
+        note:`Alat telah dikembalikan (${new Date().toLocaleDateString('id-ID')}) • Berita Acara ${activeModal.id}`
+      }:l))
+    }
+
+    if(toast) toast(`Pengembalian ${activeModal.id} (${activeModal.tool}) selesai diverifikasi. ${totalFine>0?`Denda: ${rp(totalFine)}`:''}`, 'ok', 'Pengembalian Selesai')
     setActiveModal(null)
     setDays(0)
     setLost(0)
@@ -64,13 +75,23 @@ export default function Pengembalian({store:{s,up,toast}}){
     if(toast) toast(`QR Aset ${ret.code} terbaca. Membuka form verifikasi pengembalian.`, 'info', 'QR Terdeteksi')
   }
 
+  const isTodayReturn=(r)=>{
+    return r.st==='Menunggu' || (r.due&&r.due.toLowerCase().includes('hari ini')) || (r.back&&r.back.toLowerCase().includes('hari ini'))
+  }
+
   const countByTab=(k)=>{
     if(k==='all') return (s.returns||[]).length
+    if(k==='Menunggu') return (s.returns||[]).filter(isTodayReturn).length
+    if(k==='Terlambat') return (s.returns||[]).filter(r=>r.st==='Terlambat'||Number(r.fine)>0).length
+    if(k==='Selesai') return (s.returns||[]).filter(r=>r.st==='Selesai').length
     return (s.returns||[]).filter(r=>r.st===k).length
   }
 
   const list=(s.returns||[]).filter(r=>{
-    const matchTab=tab==='all'||r.st===tab
+    const matchTab=tab==='all'
+      || (tab==='Menunggu' ? isTodayReturn(r)
+      : tab==='Terlambat' ? (r.st==='Terlambat'||Number(r.fine)>0)
+      : r.st===tab)
     const matchQ=(r.who+r.id+r.code+r.tool+(r.cond||'')).toLowerCase().includes(q.toLowerCase())
     return matchTab&&matchQ
   })
@@ -92,6 +113,7 @@ export default function Pengembalian({store:{s,up,toast}}){
         <SearchBox
           value={q}
           onChange={setQ}
+          ariaLabel="Cari pengembalian"
           ph="Cari nama peminjam, ID transaksi (#RET), alat..."
         />
         <Tabs
@@ -101,52 +123,123 @@ export default function Pengembalian({store:{s,up,toast}}){
         />
       </div>
 
-      {/* Main Table */}
-      <Table heads={['ID TRANSAKSI','PEMINJAM & NIM','DETAIL ALAT','TENGGAT VS KEMBALI','PEMERIKSAAN FISIK & QC','STATUS & DENDA','AKSI OPERASIONAL']}>
+      {/* Main Table - Desktop */}
+      <div className="hidden md:block">
+        <Table heads={['ID TRANSAKSI','PEMINJAM & NIM','DETAIL ALAT','TENGGAT VS KEMBALI','PEMERIKSAAN FISIK & QC','STATUS & DENDA','AKSI OPERASIONAL']}>
+          {list.map(r=>{
+            const isFinished=r.st==='Selesai'||r.back?.startsWith('Kembali')
+            return(
+              <tr key={r.id} className="hover:bg-canvas/50 transition">
+                <Td className="font-mono text-xs">
+                  <span className="font-bold text-plum-900 block">{r.id}</span>
+                  {r.loanId&&(
+                    <span className="text-[11px] text-plum-500 font-semibold block mt-0.5">#PINJAM-{String(r.loanId).slice(-4)}</span>
+                  )}
+                </Td>
+                <Td>
+                  <Who a={r.who} b={r.meta||'Mahasiswa PTI'}/>
+                </Td>
+                <Td>
+                  <p className="font-bold text-plum-900">{r.tool}</p>
+                  <p className="text-xs text-plum-500 font-medium">
+                    <span className="font-mono font-bold text-plum-700">{r.code}</span> • {r.qty}
+                  </p>
+                </Td>
+                <Td className="text-xs">
+                  <p className="text-plum-500">{r.due}</p>
+                  <p className="font-semibold text-plum-900 mt-0.5">{r.back}</p>
+                </Td>
+                <Td className="text-xs font-medium text-plum-800 max-w-xs">
+                  {r.cond}
+                </Td>
+                <Td>
+                  <Badge t={isFinished ? (Number(r.fine) > 0 ? 'warn' : 'ok') : (r.st === 'Terlambat' ? 'bad' : 'warn')}>
+                    {isFinished
+                      ? (Number(r.fine) > 0 ? `Selesai • Denda ${rp(r.fine)}` : 'Selesai (Tuntas)')
+                      : (r.st === 'Terlambat' ? `Terlambat (${rp(r.fine)})` : 'Menunggu Loket')}
+                  </Badge>
+                </Td>
+                <Td>
+                  {isFinished?(
+                    <Btn v="ghost" className="text-xs py-1.5 px-3" onClick={()=>openProcessModal(r)}>
+                      Lihat Berita Acara
+                    </Btn>
+                  ):(
+                    <Btn className="text-xs py-1.5 px-3 shadow-xs" onClick={()=>openProcessModal(r)}>
+                      {r.st==='Menunggu'?'Scan & Verifikasi':'Proses Kembali'}
+                    </Btn>
+                  )}
+                </Td>
+              </tr>
+            )
+          })}
+        </Table>
+      </div>
+
+      {/* Mobile Card View (< 768px) */}
+      <div className="md:hidden space-y-3.5">
         {list.map(r=>{
-          const isFinished=r.st==='Selesai'
-          const isLate=r.st==='Terlambat'||Number(r.fine)>0
+          const isFinished=r.st==='Selesai'||r.back?.startsWith('Kembali')
+
           return(
-            <tr key={r.id} className="hover:bg-canvas/50 transition">
-              <Td className="font-mono text-xs font-bold text-plum-900">
-                {r.id}
-              </Td>
-              <Td>
-                <Who a={r.who} b={r.meta||'Mahasiswa PTI'}/>
-              </Td>
-              <Td>
-                <p className="font-bold text-plum-900">{r.tool}</p>
-                <p className="text-xs text-plum-500 font-medium">
-                  <span className="font-mono font-bold text-plum-700">{r.code}</span> • {r.qty}
-                </p>
-              </Td>
-              <Td className="text-xs">
-                <p className="text-plum-500">{r.due}</p>
-                <p className="font-semibold text-plum-900 mt-0.5">{r.back}</p>
-              </Td>
-              <Td className="text-xs font-medium text-plum-800 max-w-xs">
-                {r.cond}
-              </Td>
-              <Td>
-                <Badge t={T[r.st]?.[0]||'mute'}>
-                  {isLate ? `Terlambat (${rp(r.fine)})` : T[r.st]?.[1]||r.st}
+            <div key={r.id} className="bg-white rounded-card p-4 border border-line/70 shadow-soft space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="font-mono text-xs font-bold text-plum-700 block">{r.id}</span>
+                  {r.loanId&&(
+                    <span className="font-mono text-[11px] text-plum-500 font-semibold block">#PINJAM-{String(r.loanId).slice(-4)}</span>
+                  )}
+                  <h3 className="text-sm font-bold text-plum-900 mt-0.5">{r.tool}</h3>
+                  <p className="text-xs text-plum-500 font-medium font-mono">Kode: {r.code} • {r.qty}</p>
+                </div>
+                <Badge t={isFinished ? (Number(r.fine) > 0 ? 'warn' : 'ok') : (r.st === 'Terlambat' ? 'bad' : 'warn')}>
+                  {isFinished
+                    ? (Number(r.fine) > 0 ? `Selesai • Denda ${rp(r.fine)}` : 'Selesai (Tuntas)')
+                    : (r.st === 'Terlambat' ? `Terlambat (${rp(r.fine)})` : 'Menunggu Loket')}
                 </Badge>
-              </Td>
-              <Td>
+              </div>
+
+              <div className="bg-canvas/60 rounded-xl p-3 text-xs space-y-1.5 border border-line/40">
+                <div className="flex items-center justify-between">
+                  <span className="text-plum-500">Peminjam:</span>
+                  <span className="font-bold text-plum-900">{r.who}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-plum-500">Identitas:</span>
+                  <span className="text-plum-700 font-medium">{r.meta||'Mahasiswa PTI'}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-plum-500">Tenggat:</span>
+                  <span className="text-plum-800">{r.due}</span>
+                </div>
+                <div className="flex items-center justify-between pt-1 border-t border-line/40">
+                  <span className="text-plum-500">Pengembalian:</span>
+                  <span className="font-semibold text-plum-900">{r.back}</span>
+                </div>
+              </div>
+
+              {r.cond&&(
+                <div className="text-xs text-plum-700 bg-panel/40 px-3 py-2 rounded-lg border border-line/30">
+                  <span className="font-semibold text-plum-900 block mb-0.5">QC & Kondisi Fisik:</span>
+                  {r.cond}
+                </div>
+              )}
+
+              <div className="pt-2 border-t border-line/50">
                 {isFinished?(
-                  <Btn v="ghost" className="text-xs py-1.5 px-3" onClick={()=>openProcessModal(r)}>
+                  <Btn v="ghost" className="w-full min-h-[44px] text-xs py-2 px-3" onClick={()=>openProcessModal(r)}>
                     Lihat Berita Acara
                   </Btn>
                 ):(
-                  <Btn className="text-xs py-1.5 px-3 shadow-xs" onClick={()=>openProcessModal(r)}>
+                  <Btn className="w-full min-h-[44px] text-xs py-2 px-3 shadow-xs" onClick={()=>openProcessModal(r)}>
                     {r.st==='Menunggu'?'Scan & Verifikasi':'Proses Kembali'}
                   </Btn>
                 )}
-              </Td>
-            </tr>
+              </div>
+            </div>
           )
         })}
-      </Table>
+      </div>
 
       {list.length===0&&(
         <EmptyState
@@ -160,9 +253,11 @@ export default function Pengembalian({store:{s,up,toast}}){
       <Pager text={`Menampilkan 1–${list.length} dari ${(s.returns||[]).length} transaksi pengembalian`}/>
 
       {/* MODAL PROSES PENGEMBALIAN & KALKULASI DENDA */}
-      {activeModal&&(
+      {activeModal&&(()=>{
+        const isFinished = activeModal.st==='Selesai' || activeModal.back?.startsWith('Kembali')
+        return(
         <Modal
-          title={`Pemeriksaan Fisik Pengembalian: ${activeModal.id}`}
+          title={isFinished ? `Berita Acara Pengembalian: ${activeModal.id}` : `Pemeriksaan Fisik Pengembalian: ${activeModal.id}`}
           onClose={()=>setActiveModal(null)}
           maxWidth="max-w-md"
         >
@@ -173,6 +268,12 @@ export default function Pengembalian({store:{s,up,toast}}){
               <p className="text-plum-500 mt-0.5">{activeModal.due}</p>
             </div>
 
+            {isFinished && (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs text-emerald-800 font-semibold flex items-center gap-2">
+                <CheckCircle size={14}/> Transaksi ini telah selesai diverifikasi dan dikunci (hanya-baca).
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-3">
               <Field
                 label="Hari Keterlambatan"
@@ -181,6 +282,7 @@ export default function Pengembalian({store:{s,up,toast}}){
                 value={days}
                 onChange={e=>setDays(Math.max(0, parseInt(e.target.value,10)||0))}
                 helper={`Tarif: ${rp(fineLate)}/hari`}
+                disabled={isFinished}
               />
 
               <Field
@@ -190,17 +292,20 @@ export default function Pengembalian({store:{s,up,toast}}){
                 value={lost}
                 onChange={e=>setLost(Math.max(0, parseInt(e.target.value,10)||0))}
                 helper={`Tarif: ${rp(fineLost)}/unit`}
+                disabled={isFinished}
               />
             </div>
 
             <label className="block text-xs font-bold text-plum-700">
-              Catatan Pemeriksaan Fisik & QC
+              Catatan Pemeriksaan Fisik &amp; QC
               <input
                 type="text"
                 value={condNotes}
                 onChange={e=>setCondNotes(e.target.value)}
                 placeholder="Contoh: Lengkap dengan kabel power dan probe uji"
-                className="mt-1 w-full rounded-xl border border-line bg-white px-3.5 py-2 text-sm font-medium outline-none text-plum-900 focus:border-plum-600 transition"
+                readOnly={isFinished}
+                disabled={isFinished}
+                className={`mt-1 w-full rounded-xl border border-line px-3.5 py-2 text-sm font-medium outline-none text-plum-900 focus:border-plum-600 transition ${isFinished?'bg-panel opacity-70 cursor-not-allowed':'bg-white'}`}
               />
             </label>
 
@@ -208,7 +313,7 @@ export default function Pengembalian({store:{s,up,toast}}){
             <div className="rounded-xl bg-white border border-line/70 p-3.5 flex justify-between items-center text-xs">
               <div>
                 <p className="font-bold text-plum-700">Total Kompensasi Denda</p>
-                <p className="text-[11px] text-plum-500">
+                <p className="text-xs text-plum-500">
                   {days>0?`${days} hari terlambat`:''} {lost>0?`• ${lost} unit hilang`:''} {totalFine===0?'Bebas Denda':''}
                 </p>
               </div>
@@ -219,15 +324,18 @@ export default function Pengembalian({store:{s,up,toast}}){
 
             <div className="flex gap-3 pt-2">
               <Btn v="ghost" className="flex-1" onClick={()=>setActiveModal(null)}>
-                Batal
+                {isFinished ? 'Tutup Berita Acara' : 'Batal'}
               </Btn>
-              <Btn className="flex-1" onClick={handleFinish}>
-                Selesaikan Pengembalian
-              </Btn>
+              {!isFinished && (
+                <Btn className="flex-1" onClick={handleFinish}>
+                  Selesaikan Pengembalian
+                </Btn>
+              )}
             </div>
           </div>
         </Modal>
-      )}
+        )
+      })()}
 
       {/* MODAL SCAN PENGEMBALIAN QR */}
       {scanModal&&(
@@ -239,7 +347,7 @@ export default function Pengembalian({store:{s,up,toast}}){
           <div className="space-y-4 text-center">
             {/* Viewfinder simulation */}
             <div className="w-full aspect-square max-w-[280px] mx-auto rounded-3xl bg-plum-950 p-6 flex flex-col items-center justify-between relative overflow-hidden shadow-inner">
-              <div className="w-full flex justify-between items-center text-[10px] text-white/60 font-mono">
+              <div className="w-full flex justify-between items-center text-xs text-white/60 font-mono">
                 <span>LABEQUIP SCANNER</span>
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"/>
               </div>
@@ -266,11 +374,11 @@ export default function Pengembalian({store:{s,up,toast}}){
                 <button
                   key={item.id}
                   onClick={()=>handleQuickScanSimulate(item)}
-                  className="w-full p-3 rounded-xl bg-panel border border-line/70 hover:border-plum-400 flex items-center justify-between text-xs transition cursor-pointer"
+                  className="w-full p-3 rounded-xl bg-panel border border-line/70 hover:border-plum-400 flex items-center justify-between text-xs transition cursor-pointer min-h-[44px]"
                 >
                   <div>
                     <p className="font-extrabold text-plum-900">{item.tool}</p>
-                    <p className="text-[11px] text-plum-500 font-mono">{item.id} • {item.who}</p>
+                    <p className="text-xs text-plum-500 font-mono">{item.id} • {item.who}</p>
                   </div>
                   <Badge t="warn">Simulasi Scan</Badge>
                 </button>

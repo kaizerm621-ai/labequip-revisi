@@ -76,6 +76,7 @@ export default function Katalog({store:{s,up,toast},go}){
         <SearchBox
           value={q}
           onChange={setQ}
+          ariaLabel="Cari katalog aset laboratorium"
           ph="Cari nama alat, kode aset, rak..."
         />
         <Tabs
@@ -114,7 +115,7 @@ export default function Katalog({store:{s,up,toast},go}){
                 </div>
 
                 <div className="p-5">
-                  <div className="flex justify-between items-center text-[11px] mb-2">
+                  <div className="flex justify-between items-center text-xs mb-2">
                     <span className="font-mono font-bold text-plum-700 bg-panel px-2.5 py-0.5 rounded-md border border-line/50">
                       {a.code}
                     </span>
@@ -142,7 +143,7 @@ export default function Katalog({store:{s,up,toast},go}){
               <div className="p-5 pt-0">
                 <div className="pt-3 border-t border-line/50 flex gap-2">
                   <Btn
-                    className="flex-1 text-xs py-2"
+                    className="flex-1 text-xs min-h-[44px] py-2"
                     v={isRepair?'ghost':'dark'}
                     onClick={()=>go(isRepair?'laporan':'peminjaman')}
                   >
@@ -152,10 +153,10 @@ export default function Katalog({store:{s,up,toast},go}){
                     v="ghost"
                     aria-label="QR Aset"
                     onClick={()=>setQrAsset(a)}
-                    className="px-3"
+                    className="px-3.5 min-h-[44px]"
                     title="Buka QR Label Aset"
                   >
-                    <QrCode size={15}/>
+                    <QrCode size={16}/>
                   </Btn>
                 </div>
               </div>

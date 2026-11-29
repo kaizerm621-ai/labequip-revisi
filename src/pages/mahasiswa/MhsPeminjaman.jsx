@@ -10,6 +10,7 @@ const tabs=[
   ['Menunggu','Menunggu Persetujuan'],
   ['Siap Ambil','Siap Diambil'],
   ['Dipinjam','Sedang Dipinjam'],
+  ['Kembali','Dikembalikan'],
   ['Ditolak','Ditolak']
 ]
 
@@ -17,6 +18,7 @@ const toneMap={
   Menunggu:'warn',
   'Siap Ambil':'ok',
   Dipinjam:'info',
+  Kembali:'ok',
   Ditolak:'bad'
 }
 
@@ -24,6 +26,7 @@ const labelMap={
   Menunggu:'Menunggu Persetujuan',
   'Siap Ambil':'Siap Diambil di Loket',
   Dipinjam:'Sedang Dipinjam',
+  Kembali:'Selesai Dikembalikan',
   Ditolak:'Ditolak Laboran'
 }
 
@@ -119,6 +122,7 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast},go}){
         <SearchBox
           value={q}
           onChange={setQ}
+          ariaLabel="Cari peminjaman saya"
           ph="Cari nama alat, ID peminjaman, atau kode aset..."
         />
         <Tabs
@@ -162,7 +166,7 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast},go}){
                       <span className="font-mono text-xs font-bold text-plum-700 bg-panel px-2.5 py-0.5 rounded-md border border-line/40">
                         {loan.code}
                       </span>
-                      <span className="text-[11px] font-mono text-plum-500">
+                      <span className="text-xs font-mono text-plum-500">
                         #PINJAM-{String(loan.id).slice(-4)}
                       </span>
                       <Badge t={toneMap[loan.st]}>
@@ -196,7 +200,7 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast},go}){
                         e.stopPropagation()
                         setQrTicket(loan)
                       }}
-                      className="text-xs py-2 shadow-xs"
+                      className="text-xs min-h-[44px] sm:min-h-[38px] py-2 px-3 shadow-xs"
                     >
                       <QrCode size={14}/> Tampilkan QR
                     </Btn>
@@ -209,7 +213,7 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast},go}){
                         e.stopPropagation()
                         cancelLoan(loan)
                       }}
-                      className="text-xs py-2"
+                      className="text-xs min-h-[44px] sm:min-h-[38px] py-2"
                     >
                       <Trash2 size={13}/> Batalkan
                     </Btn>
@@ -217,7 +221,7 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast},go}){
 
                   <button
                     type="button"
-                    className="flex items-center gap-1 text-xs font-bold text-plum-700 hover:text-plum-900 bg-canvas px-3 py-2 rounded-full border border-line/60 transition cursor-pointer"
+                    className="flex items-center gap-1 text-xs font-bold text-plum-700 hover:text-plum-900 bg-canvas px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-full border border-line/60 transition cursor-pointer"
                   >
                     <span>{isExpanded?'Tutup Detail':'Buka Detail'}</span>
                     {isExpanded?<ChevronUp size={14}/>:<ChevronDown size={14}/>}
@@ -231,40 +235,40 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast},go}){
                   <div className="grid md:grid-cols-3 gap-4 p-4 rounded-xl bg-white border border-line/60">
                     {/* Schedule & Location */}
                     <div className="space-y-1.5">
-                      <p className="text-[11px] font-bold text-plum-500 uppercase tracking-wider flex items-center gap-1.5">
+                      <p className="text-xs font-bold text-plum-500 uppercase tracking-wider flex items-center gap-1.5">
                         <MapPin size={13} className="text-plum-700"/> Lokasi & Loket Lab
                       </p>
                       <p className="text-xs font-extrabold text-plum-900">
                         {asset?.loc||'Loket Pelayanan Lab Elektronika'}
                       </p>
-                      <p className="text-[11px] text-plum-500">
+                      <p className="text-xs text-plum-500">
                         Jam Layanan: 08:00 – 16:00 WIB (Senin–Jumat)
                       </p>
                     </div>
 
                     {/* Purpose / Course */}
                     <div className="space-y-1.5">
-                      <p className="text-[11px] font-bold text-plum-500 uppercase tracking-wider flex items-center gap-1.5">
+                      <p className="text-xs font-bold text-plum-500 uppercase tracking-wider flex items-center gap-1.5">
                         <Calendar size={13} className="text-plum-700"/> Keperluan Praktikum
                       </p>
                       <p className="text-xs font-semibold text-plum-900 leading-snug">
                         {loan.purpose||'Praktikum Terjadwal Mandiri'}
                       </p>
-                      <p className="text-[11px] text-plum-500">
+                      <p className="text-xs text-plum-500">
                         Pemohon: {loan.who} ({student.nim})
                       </p>
                     </div>
 
                     {/* Laboran Note / Rejection Reason */}
                     <div className="space-y-1.5">
-                      <p className="text-[11px] font-bold text-plum-500 uppercase tracking-wider flex items-center gap-1.5">
+                      <p className="text-xs font-bold text-plum-500 uppercase tracking-wider flex items-center gap-1.5">
                         <Info size={13} className="text-plum-700"/> Catatan & Status Laboran
                       </p>
                       <p className="text-xs font-semibold text-plum-900">
                         {loan.note||'Pemeriksaan fisik dilakukan saat penyerahan alat di loket.'}
                       </p>
                       {loan.st==='Ditolak'&&(
-                        <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-900 font-semibold mt-1">
+                        <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-900 font-semibold mt-1">
                           Alasan Penolakan: {loan.note||'Ketersediaan jadwal bertabrakan atau alat dalam kalibrasi.'} Silakan pilih alat lain di katalog.
                         </div>
                       )}
@@ -274,19 +278,19 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast},go}){
                   {/* Visual Process Stepper */}
                   <div className="mt-4 pt-3 border-t border-line/50 flex flex-wrap items-center justify-between gap-3 text-xs">
                     <div className="flex items-center gap-2">
-                      <div className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-900 font-bold grid place-items-center text-[10px]">
+                      <div className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-900 font-bold grid place-items-center text-xs">
                         1
                       </div>
                       <span className="font-semibold text-plum-900">Diajukan</span>
                       <span className="text-plum-300">→</span>
-                      <div className={`w-5 h-5 rounded-full ${loan.st==='Ditolak'?'bg-rose-100 text-rose-800':loan.st!=='Menunggu'?'bg-emerald-100 text-emerald-900':'bg-amber-100 text-amber-900'} font-bold grid place-items-center text-[10px]`}>
+                      <div className={`w-5 h-5 rounded-full ${loan.st==='Ditolak'?'bg-rose-100 text-rose-800':loan.st!=='Menunggu'?'bg-emerald-100 text-emerald-900':'bg-amber-100 text-amber-900'} font-bold grid place-items-center text-xs`}>
                         2
                       </div>
                       <span className="font-semibold text-plum-900">
                         {loan.st==='Ditolak'?'Ditolak':'Verifikasi Laboran'}
                       </span>
                       <span className="text-plum-300">→</span>
-                      <div className={`w-5 h-5 rounded-full ${loan.st==='Dipinjam'?'bg-emerald-100 text-emerald-900':'bg-stone-100 text-stone-600'} font-bold grid place-items-center text-[10px]`}>
+                      <div className={`w-5 h-5 rounded-full ${loan.st==='Dipinjam'?'bg-emerald-100 text-emerald-900':'bg-stone-100 text-stone-600'} font-bold grid place-items-center text-xs`}>
                         3
                       </div>
                       <span className="font-semibold text-plum-900">Serah-Terima QR</span>
@@ -297,7 +301,7 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast},go}){
                         <Btn
                           v="ghost"
                           onClick={()=>go('m-riwayat')}
-                          className="text-xs py-1.5 px-3"
+                          className="text-xs min-h-[42px] sm:min-h-[36px] py-1.5 px-3"
                         >
                           <Wrench size={13}/> Laporkan Kendala
                         </Btn>
@@ -307,7 +311,7 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast},go}){
                         <Btn
                           v="ok"
                           onClick={()=>setQrTicket(loan)}
-                          className="text-xs py-1.5 px-4"
+                          className="text-xs min-h-[42px] sm:min-h-[36px] py-1.5 px-4"
                         >
                           <QrCode size={13}/> Tampilkan Tiket QR
                         </Btn>
@@ -345,7 +349,7 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast},go}){
               <div className="flex items-center justify-between pb-3 mb-4 border-b border-line/60 text-left">
                 <div>
                   <span className="font-extrabold text-sm text-plum-900 tracking-tight">LabEquip Pass</span>
-                  <p className="text-[10px] text-plum-500 font-semibold">Sistem Serah-Terima Laboratorium</p>
+                  <p className="text-xs text-plum-500 font-semibold">Sistem Serah-Terima Laboratorium</p>
                 </div>
                 <Badge t="ok">VALID PASS</Badge>
               </div>

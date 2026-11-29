@@ -8,6 +8,7 @@ const tabs=[
   ['Menunggu','Menunggu Persetujuan'],
   ['Siap Ambil','Siap Serah-Terima'],
   ['Dipinjam','Sedang Dipinjam'],
+  ['Kembali','Selesai Dikembalikan'],
   ['Ditolak','Ditolak']
 ]
 
@@ -15,7 +16,17 @@ const T={
   Menunggu:['warn','Menunggu Verifikasi'],
   'Siap Ambil':['ok','Disetujui (Siap Loket)'],
   Dipinjam:['info','Sedang Dipinjam'],
+  Kembali:['ok','Selesai Dikembalikan'],
   Ditolak:['bad','Ditolak']
+}
+
+const cleanNote=(note)=>{
+  if(!note) return null
+  const cleaned=note
+    .replace(/^Tenggat\s+[^•()]+\s*(\([^)]+\))?(\s*[•–-]\s*)?/i, '')
+    .replace(/\(\s*\d+\s*Hari\s+Lagi\s*\)/gi, '')
+    .trim()
+  return cleaned || null
 }
 
 export default function Peminjaman({store:{s,up,toast}}){
@@ -48,8 +59,30 @@ export default function Peminjaman({store:{s,up,toast}}){
 
   const handleConfirmQr=()=>{
     if(!qrModal) return
-    setStatus(qrModal.id,'Dipinjam','Tenggat 7 Hari Kerja Sesuai SOP')
-    if(toast) toast(`Serah-terima fisik ${qrModal.tool} selesai. Status diubah ke Sedang Dipinjam.`, 'ok', 'Verifikasi Berhasil')
+    const dueStr = qrModal.dueDate || '7 Hari Kerja Sesuai SOP'
+    const newRetId = `#RET-2026-${String(45 + (s.returns||[]).length).padStart(3,'0')}`
+    setStatus(qrModal.id,'Dipinjam',`Tenggat: ${dueStr}`)
+    up('loans', a=>(a||[]).map(l=>l.id===qrModal.id?{...l, returnId:newRetId}:l))
+    up('returns', prev=>{
+      const exists = (prev||[]).find(r=>r.loanId===qrModal.id)
+      if(exists) return prev
+      const newRet = {
+        id: newRetId,
+        loanId: qrModal.id,
+        who: qrModal.who,
+        meta: qrModal.meta || 'Mahasiswa PTI',
+        tool: qrModal.tool,
+        code: qrModal.code || '-',
+        qty: `${qrModal.qty||1} Unit`,
+        due: `Tenggat ${dueStr}`,
+        back: 'Sedang Dipinjam (Menunggu Loket)',
+        cond: 'Sedang Dipinjam • Menunggu Scan QR di Loket',
+        st: 'Menunggu',
+        fine: 0
+      }
+      return [newRet, ...(prev||[])]
+    })
+    if(toast) toast(`Serah-terima fisik ${qrModal.tool} selesai. Status diubah ke Sedang Dipinjam & terdaftar di antrean Pengembalian.`, 'ok', 'Verifikasi Berhasil')
     setQrModal(null)
   }
 
@@ -117,6 +150,7 @@ export default function Peminjaman({store:{s,up,toast}}){
         <SearchBox
           value={q}
           onChange={setQ}
+          ariaLabel="Cari transaksi peminjaman"
           ph="Cari nama peminjam, NIM, alat, kode aset..."
         />
         <Tabs
@@ -126,8 +160,92 @@ export default function Peminjaman({store:{s,up,toast}}){
         />
       </div>
 
-      {/* Main Table */}
-      <Table heads={['PEMINJAM & IDENTITAS','PERALATAN & KODE ASET','JADWAL & COUNTDOWN TENGGAT','STATUS VERIFIKASI','AKSI OPERASIONAL']}>
+      {/* Main Table - Desktop View */}
+      <div className="hidden md:block">
+        <Table heads={['PEMINJAM & IDENTITAS','PERALATAN & KODE ASET','JADWAL & COUNTDOWN TENGGAT','STATUS VERIFIKASI','AKSI OPERASIONAL']}>
+          {list.map(l=>{
+            const isWaiting=l.st==='Menunggu'
+            const isReady=l.st==='Siap Ambil'
+            const isBorrowed=l.st==='Dipinjam'
+            const isRejected=l.st==='Ditolak'
+
+            return(
+              <tr key={l.id} className="hover:bg-canvas/50 transition">
+                <Td>
+                  <Who a={l.who} b={l.meta||'Mahasiswa'}/>
+                </Td>
+                <Td>
+                  <p className="font-bold text-plum-900">{l.tool} <span className="text-plum-600 font-semibold">({l.qty} Unit)</span></p>
+                  <p className="text-xs font-mono text-plum-500 mt-0.5">Kode: {l.code} • #PINJAM-{String(l.id).slice(-4)}</p>
+                </Td>
+                <Td className="text-xs">
+                  <p className="text-plum-500">Diajukan: {l.date}</p>
+                  {l.dueDate&&(
+                    <div className="mt-1 flex items-center gap-1.5">
+                      <span className="font-bold text-plum-800">Tenggat: {l.dueDate}</span>
+                      {isBorrowed&&<DeadlineBadge dueDate={l.dueDate} className="ml-1"/>}
+                    </div>
+                  )}
+                </Td>
+                <Td>
+                  <Badge t={T[l.st]?.[0]||'mute'}>
+                    {T[l.st]?.[1]||l.st}
+                  </Badge>
+                  {cleanNote(l.note)&&(
+                    <p className="text-xs text-plum-500 font-medium mt-1 max-w-xs leading-snug">
+                      {cleanNote(l.note)}
+                    </p>
+                  )}
+                </Td>
+                <Td>
+                  {isWaiting&&(
+                    <div className="flex items-center gap-2">
+                      <Btn v="ok" className="text-xs py-1.5 px-3" onClick={()=>handleApprove(l)}>
+                        Setujui
+                      </Btn>
+                      <Btn v="bad" className="text-xs py-1.5 px-3" onClick={()=>setRejectModal(l)}>
+                        Tolak
+                      </Btn>
+                    </div>
+                  )}
+
+                  {isReady&&(
+                    <Btn v="dark" className="text-xs py-1.5 px-3 shadow-xs" onClick={()=>setQrModal(l)}>
+                      <QrCode size={13}/> Serah-Terima (QR)
+                    </Btn>
+                  )}
+
+                  {isBorrowed&&(
+                    <div className="space-y-1">
+                      <span className="text-xs font-semibold text-sky-900 bg-sky-50 border border-sky-200 px-3 py-1 rounded-full inline-block">
+                        Dalam Pemakaian
+                      </span>
+                      {l.returnId&&(
+                        <p className="text-[11px] font-mono text-plum-500 font-semibold">Retur: {l.returnId}</p>
+                      )}
+                    </div>
+                  )}
+
+                  {l.st==='Kembali'&&(
+                    <span className="text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full inline-block">
+                      Selesai Dikembalikan
+                    </span>
+                  )}
+
+                  {isRejected&&(
+                    <span className="text-xs font-semibold text-rose-800 bg-rose-50 border border-rose-200 px-3 py-1 rounded-full inline-block">
+                      Ditolak
+                    </span>
+                  )}
+                </Td>
+              </tr>
+            )
+          })}
+        </Table>
+      </div>
+
+      {/* Mobile Card View (< 768px) */}
+      <div className="md:hidden space-y-3.5">
         {list.map(l=>{
           const isWaiting=l.st==='Menunggu'
           const isReady=l.st==='Siap Ambil'
@@ -135,67 +253,95 @@ export default function Peminjaman({store:{s,up,toast}}){
           const isRejected=l.st==='Ditolak'
 
           return(
-            <tr key={l.id} className="hover:bg-canvas/50 transition">
-              <Td>
-                <Who a={l.who} b={l.meta||'Mahasiswa'}/>
-              </Td>
-              <Td>
-                <p className="font-bold text-plum-900">{l.tool} <span className="text-plum-600 font-semibold">({l.qty} Unit)</span></p>
-                <p className="text-xs font-mono text-plum-500 mt-0.5">Kode: {l.code} • #PINJAM-{String(l.id).slice(-4)}</p>
-              </Td>
-              <Td className="text-xs">
-                <p className="text-plum-500">Diajukan: {l.date}</p>
-                {l.dueDate&&(
-                  <div className="mt-1 flex items-center gap-1.5">
-                    <span className="font-bold text-plum-800">Tenggat: {l.dueDate}</span>
-                    {isBorrowed&&<DeadlineBadge dueDate={l.dueDate} className="ml-1"/>}
-                  </div>
-                )}
-              </Td>
-              <Td>
+            <div key={l.id} className="bg-white rounded-card p-4 border border-line/70 shadow-soft space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-xs font-mono text-plum-500 block">#PINJAM-{String(l.id).slice(-4)} • Kode: {l.code}</span>
+                  <h3 className="text-sm font-bold text-plum-900 mt-0.5">{l.tool} <span className="text-plum-600 font-semibold">({l.qty} Unit)</span></h3>
+                </div>
                 <Badge t={T[l.st]?.[0]||'mute'}>
                   {T[l.st]?.[1]||l.st}
                 </Badge>
-                {l.note&&(
-                  <p className="text-[11px] text-plum-500 font-medium mt-1 max-w-xs leading-snug">
-                    {l.note}
-                  </p>
+              </div>
+
+              <div className="bg-canvas/60 rounded-xl p-3 text-xs space-y-1.5 border border-line/40">
+                <div className="flex items-center justify-between">
+                  <span className="text-plum-500">Peminjam:</span>
+                  <span className="font-bold text-plum-900">{l.who}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-plum-500">Identitas:</span>
+                  <span className="text-plum-700 font-medium">{l.meta||'Mahasiswa'}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-plum-500">Diajukan:</span>
+                  <span className="text-plum-800">{l.date}</span>
+                </div>
+                {l.dueDate&&(
+                  <div className="flex items-center justify-between pt-1 border-t border-line/40">
+                    <span className="text-plum-500 font-semibold">Tenggat:</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-plum-900">{l.dueDate}</span>
+                      {isBorrowed&&<DeadlineBadge dueDate={l.dueDate}/>}
+                    </div>
+                  </div>
                 )}
-              </Td>
-              <Td>
+                {l.purpose&&(
+                  <div className="pt-1 border-t border-line/40 text-xs">
+                    <span className="text-plum-500">Keperluan: </span>
+                    <span className="text-plum-700 font-medium">{l.purpose}</span>
+                  </div>
+                )}
+              </div>
+
+              {cleanNote(l.note)&&(
+                <p className="text-xs text-plum-500 font-medium bg-panel/40 px-3 py-1.5 rounded-lg border border-line/30">
+                  {cleanNote(l.note)}
+                </p>
+              )}
+
+              {/* Actions */}
+              <div className="pt-2 border-t border-line/50">
                 {isWaiting&&(
                   <div className="flex items-center gap-2">
-                    <Btn v="ok" className="text-xs py-1.5 px-3" onClick={()=>handleApprove(l)}>
+                    <Btn v="ok" className="flex-1 min-h-[44px] text-xs py-2 px-3" onClick={()=>handleApprove(l)}>
                       Setujui
                     </Btn>
-                    <Btn v="bad" className="text-xs py-1.5 px-3" onClick={()=>setRejectModal(l)}>
+                    <Btn v="bad" className="flex-1 min-h-[44px] text-xs py-2 px-3" onClick={()=>setRejectModal(l)}>
                       Tolak
                     </Btn>
                   </div>
                 )}
 
                 {isReady&&(
-                  <Btn v="dark" className="text-xs py-1.5 px-3 shadow-xs" onClick={()=>setQrModal(l)}>
-                    <QrCode size={13}/> Serah-Terima (QR)
+                  <Btn v="dark" className="w-full min-h-[44px] text-xs py-2 px-3 shadow-xs" onClick={()=>setQrModal(l)}>
+                    <QrCode size={15}/> Serah-Terima (QR)
                   </Btn>
                 )}
 
                 {isBorrowed&&(
-                  <span className="text-xs font-semibold text-sky-900 bg-sky-50 border border-sky-200 px-3 py-1 rounded-full inline-block">
-                    Dalam Pemakaian
-                  </span>
+                  <div className="w-full min-h-[40px] flex flex-col items-center justify-center text-xs font-semibold text-sky-900 bg-sky-50 border border-sky-200 px-3 py-2 rounded-xl">
+                    <span>Dalam Pemakaian</span>
+                    {l.returnId&&<span className="font-mono text-[11px] text-plum-600 font-semibold mt-0.5">Retur: {l.returnId}</span>}
+                  </div>
+                )}
+
+                {l.st==='Kembali'&&(
+                  <div className="w-full min-h-[40px] flex items-center justify-center text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-full">
+                    Selesai Dikembalikan
+                  </div>
                 )}
 
                 {isRejected&&(
-                  <span className="text-xs font-semibold text-rose-800 bg-rose-50 border border-rose-200 px-3 py-1 rounded-full inline-block">
+                  <div className="w-full min-h-[40px] flex items-center justify-center text-xs font-semibold text-rose-800 bg-rose-50 border border-rose-200 px-3 py-2 rounded-full">
                     Ditolak
-                  </span>
+                  </div>
                 )}
-              </Td>
-            </tr>
+              </div>
+            </div>
           )
         })}
-      </Table>
+      </div>
 
       {list.length===0&&(
         <EmptyState
@@ -220,7 +366,7 @@ export default function Peminjaman({store:{s,up,toast}}){
               <div className="flex items-center justify-between pb-3 mb-3 border-b border-line/50 text-left text-xs">
                 <div>
                   <p className="font-extrabold text-plum-900">{qrModal.tool}</p>
-                  <p className="font-mono text-plum-500 text-[11px]">Kode Aset: {qrModal.code}</p>
+                  <p className="font-mono text-plum-500 text-xs">Kode Aset: {qrModal.code}</p>
                 </div>
                 <Badge t="ok">TIKET TERVERIFIKASI</Badge>
               </div>
