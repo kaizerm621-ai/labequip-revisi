@@ -4,19 +4,19 @@ fontFamily:{
   mono:['"JetBrains Mono"','monospace']
 },
 fontSize:{
-  /* Judul halaman / sapaan utama */
-  'h1':    ['1.625rem',{lineHeight:'1.25',fontWeight:'800'}], /* 26px */
-  'h2':    ['1.125rem',{lineHeight:'1.35',fontWeight:'700'}], /* 18px */
-  'h3':    ['0.9375rem',{lineHeight:'1.4', fontWeight:'600'}],/* 15px */
+  /* Judul halaman / sapaan utama ringkas */
+  'h1':    ['1.375rem', {lineHeight:'1.25',fontWeight:'800'}], /* 22px */
+  'h2':    ['1.0625rem',{lineHeight:'1.3', fontWeight:'700'}], /* 17px */
+  'h3':    ['0.9375rem',{lineHeight:'1.35',fontWeight:'600'}], /* 15px */
   /* Isi & label */
-  'body-lg':['0.9375rem',{lineHeight:'1.5'}],                 /* 15px */
-  'body':   ['0.875rem', {lineHeight:'1.5'}],                 /* 14px */
-  'body-sm':['0.8125rem',{lineHeight:'1.45'}],                /* 13px */
-  'label':  ['0.75rem',  {lineHeight:'1.35',fontWeight:'600'}],/* 12px */
-  'label-xs':['0.6875rem',{lineHeight:'1.3', fontWeight:'600'}],/* 11px */
-  /* Angka metrik statistik */
-  'metric-lg':['2rem',  {lineHeight:'1.2',fontWeight:'800'}], /* 32px */
-  'metric-md':['1.5rem',{lineHeight:'1.2',fontWeight:'700'}], /* 24px */
+  'body-lg':['0.875rem', {lineHeight:'1.45'}],                /* 14px */
+  'body':   ['0.8125rem',{lineHeight:'1.45'}],                /* 13px */
+  'body-sm':['0.75rem',  {lineHeight:'1.4'}],                 /* 12px */
+  'label':  ['0.75rem',  {lineHeight:'1.3', fontWeight:'600'}],/* 12px */
+  'label-xs':['0.6875rem',{lineHeight:'1.25',fontWeight:'600'}],/* 11px */
+  /* Angka metrik statistik proporsional */
+  'metric-lg':['1.5rem',  {lineHeight:'1.2',fontWeight:'800'}], /* 24px */
+  'metric-md':['1.375rem',{lineHeight:'1.2',fontWeight:'700'}], /* 22px */
 },
 colors:{
   canvas:'#f8f4ee',side:'#f4f0f3',panel:'#ede6ee',line:'#e2d7e3',
@@ -25,5 +25,5 @@ colors:{
   ok:{50:'#ecfdf5',100:'#d1fae5',200:'#a7f3d0',600:'#059669',700:'#047857'},
   warn:'#f59e0b',bad:'#f43f5e'
 },
-borderRadius:{card:'24px'}
+borderRadius:{card:'16px'}
 }},plugins:[]}

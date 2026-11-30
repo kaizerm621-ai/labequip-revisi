@@ -173,7 +173,7 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast},go}){
                       </Badge>
                       {isBorrowed&&loan.dueDate&&<DeadlineBadge dueDate={loan.dueDate}/>}
                     </div>
-                    <h3 className="font-extrabold text-base text-plum-900 group-hover:text-plum-700 transition truncate">
+                    <h3 className="font-extrabold text-[0.9375rem] text-plum-900 group-hover:text-plum-700 transition truncate">
                       {loan.tool}
                     </h3>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-plum-600 mt-1">

@@ -150,25 +150,25 @@ export default function MhsRiwayatKendala({store:{s,up,addNotification,toast},go
       />
 
       {/* Summary Statistics Cards */}
-      <div className="grid sm:grid-cols-3 gap-5">
-        <Card className="p-5 bg-white border border-line/70 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-800 border border-emerald-200 grid place-items-center shrink-0">
-            <CheckCircle size={24}/>
+      <div className="grid sm:grid-cols-3 gap-4">
+        <Card className="p-4 bg-white border border-line/70 flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 grid place-items-center shrink-0">
+            <CheckCircle size={20}/>
           </div>
           <div>
-            <p className="text-xs font-bold text-plum-500 uppercase tracking-wider">Pengembalian Tuntas</p>
-            <p className="text-2xl font-black text-plum-900 mt-0.5">{completedReturns} Transaksi</p>
+            <p className="text-[11px] font-bold text-plum-500 uppercase tracking-wider">Pengembalian Tuntas</p>
+            <p className="text-[1.375rem] sm:text-[1.4375rem] font-extrabold text-plum-900 mt-0.5">{completedReturns} Transaksi</p>
             <p className="text-xs text-plum-500">Lolos verifikasi kondisi fisik lab</p>
           </div>
         </Card>
 
-        <Card className="p-5 bg-white border border-line/70 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-700 border border-rose-200 grid place-items-center shrink-0">
-            <DollarSign size={24}/>
+        <Card className="p-4 bg-white border border-line/70 flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 grid place-items-center shrink-0">
+            <DollarSign size={20}/>
           </div>
           <div>
-            <p className="text-xs font-bold text-plum-500 uppercase tracking-wider">Total Denda Tercatat</p>
-            <p className="text-2xl font-black text-plum-900 mt-0.5">
+            <p className="text-[11px] font-bold text-plum-500 uppercase tracking-wider">Total Denda Tercatat</p>
+            <p className="text-[1.375rem] sm:text-[1.4375rem] font-extrabold text-plum-900 mt-0.5">
               Rp {totalFine.toLocaleString('id-ID')}
             </p>
             <p className="text-xs text-plum-500">
@@ -177,13 +177,13 @@ export default function MhsRiwayatKendala({store:{s,up,addNotification,toast},go
           </div>
         </Card>
 
-        <Card className="p-5 bg-white border border-line/70 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-800 border border-amber-200 grid place-items-center shrink-0">
-            <AlertTriangle size={24}/>
+        <Card className="p-4 bg-white border border-line/70 flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 grid place-items-center shrink-0">
+            <AlertTriangle size={20}/>
           </div>
           <div>
-            <p className="text-xs font-bold text-plum-500 uppercase tracking-wider">Laporan Kendala Saya</p>
-            <p className="text-2xl font-black text-plum-900 mt-0.5">{myReports.length} Laporan</p>
+            <p className="text-[11px] font-bold text-plum-500 uppercase tracking-wider">Laporan Kendala Saya</p>
+            <p className="text-[1.375rem] sm:text-[1.4375rem] font-extrabold text-plum-900 mt-0.5">{myReports.length} Laporan</p>
             <p className="text-xs text-plum-500">{activeReports} Kasus dalam penanganan teknisi</p>
           </div>
         </Card>

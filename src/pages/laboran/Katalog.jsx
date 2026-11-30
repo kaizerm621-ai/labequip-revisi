@@ -87,7 +87,7 @@ export default function Katalog({store:{s,up,toast},go}){
       </div>
 
       {/* Grid Cards */}
-      <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-6">
+      <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
         {list.map(a=>{
           const isRepair=a.st==='Perbaikan'
           const isBorrowed=a.st==='Dipinjam'||a.stock===0
@@ -97,7 +97,7 @@ export default function Katalog({store:{s,up,toast},go}){
                 {/* Visual Header Banner (Non-photo) */}
                 <ToolVisualHeader asset={a} />
 
-                <div className="p-5">
+                <div className="p-4 sm:p-5">
                   <div className="flex justify-between items-center text-xs mb-2">
                     <span className="font-semibold text-plum-600">
                       Kondisi Fisik: <b className="text-plum-900">{a.cond}</b>
@@ -107,7 +107,7 @@ export default function Katalog({store:{s,up,toast},go}){
                     </span>
                   </div>
 
-                  <h3 className="font-extrabold text-base text-plum-900 leading-snug group-hover:text-plum-700 transition">
+                  <h3 className="font-extrabold text-[0.9375rem] text-plum-900 leading-snug group-hover:text-plum-700 transition">
                     {a.name}
                   </h3>
                   <p className="flex items-center gap-1.5 text-xs font-medium text-plum-500 mt-1.5">

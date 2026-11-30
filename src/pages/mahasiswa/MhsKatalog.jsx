@@ -239,7 +239,7 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
       </div>
 
       {/* Grid Cards */}
-      <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-6">
+      <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
         {list.map(a=>{
           const isAvailable=a.st==='Tersedia'||a.st==='Terbatas'
           return(

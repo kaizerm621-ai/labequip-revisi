@@ -199,9 +199,9 @@ export default function Login({store,onSuccess}){
               <GraduationCap size={30}/>
             </div>
 
-            <div className="text-center mb-6">
-              <h2 className="text-[1.5rem] font-black text-plum-900 tracking-tight leading-[1.25]">Login ke LabEquip</h2>
-              <p className="text-[0.8125rem] text-plum-500 font-medium mt-1 leading-[1.45]">
+            <div className="text-center mb-5">
+              <h2 className="text-[1.375rem] font-extrabold text-plum-900 tracking-tight leading-[1.25]">Login ke LabEquip</h2>
+              <p className="text-xs text-plum-500 font-medium mt-1 leading-[1.45]">
                 Masukkan NIM / NIDN atau Email dan Kata Sandi akun PTI Anda.
               </p>
             </div>

@@ -167,26 +167,26 @@ export default function App() {
             panjang bisa di-scroll mandiri tanpa ikut konten utama       */}
       <aside
         className={cx(
-          'fixed inset-y-0 left-0 z-40 w-[290px] bg-side border-r border-line/60 flex flex-col transition-transform duration-200 overflow-hidden',
+          'fixed inset-y-0 left-0 z-40 w-[245px] bg-side border-r border-line/60 flex flex-col transition-transform duration-200 overflow-hidden',
           'lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:z-auto lg:shrink-0',
           open ? 'translate-x-0' : '-translate-x-full'
         )}
       >
         {/* Inner wrapper — scrollable hanya di dalam sidebar */}
-        <div className="flex flex-col justify-between h-full overflow-y-auto overflow-x-hidden overscroll-contain p-6">
+        <div className="flex flex-col justify-between h-full overflow-y-auto overflow-x-hidden overscroll-contain p-4">
           <div>
             {/* Logo & Brand Header */}
-            <div className="mb-6 flex items-center shrink-0">
+            <div className="mb-5 flex items-center shrink-0">
               <img
                 src="/img/logo-labequip.png"
                 alt="LabEquip — Lab Management MVP"
-                className="max-w-full w-auto h-12 object-contain"
+                className="max-w-full w-auto h-11 object-contain"
               />
             </div>
 
             {/* MENU ITEMS (Strictly matching logged in role) */}
-            <nav className="flex flex-col gap-1.5">
-              <p className="px-3 mb-1.5 text-xs font-bold uppercase tracking-wider text-plum-400">
+            <nav className="flex flex-col gap-1">
+              <p className="px-2.5 mb-1 text-[11px] font-bold uppercase tracking-wider text-plum-400">
                 {isMhs ? 'Menu Mahasiswa' : 'Menu Laboran'}
               </p>
               {navList.map(([k, label, Icon]) => {
@@ -196,13 +196,13 @@ export default function App() {
                     key={k}
                     onClick={() => go(k)}
                     className={cx(
-                      'flex items-center gap-3.5 rounded-2xl px-4 py-3 text-sm text-left transition-all duration-150 font-semibold cursor-pointer select-none active:scale-[0.98]',
+                      'flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs sm:text-[0.84rem] text-left transition-all duration-150 font-semibold cursor-pointer select-none active:scale-[0.98]',
                       active
-                        ? 'bg-plum-800 text-white shadow-soft font-bold hover:bg-plum-900 hover:text-white'
+                        ? 'bg-plum-800 text-white shadow-xs font-bold hover:bg-plum-900 hover:text-white'
                         : 'text-plum-800 hover:bg-white/80 hover:text-plum-900'
                     )}
                   >
-                    <Icon size={18} className={active ? 'text-white' : 'text-plum-400'} />
+                    <Icon size={17} className={active ? 'text-white' : 'text-plum-400'} />
                     <span>{label}</span>
                   </button>
                 )
@@ -211,7 +211,7 @@ export default function App() {
           </div>
 
           {/* FOOTER ACTIONS — tempelkan ke bawah dalam scroll-container */}
-          <div className="border-t border-line/60 pt-5 space-y-2 mt-auto">
+          <div className="border-t border-line/60 pt-4 space-y-1.5 mt-auto">
             {!isMhs && (
               <button
                 onClick={() => {
@@ -221,16 +221,16 @@ export default function App() {
                     go('login')
                   }
                 }}
-                className="w-full flex items-center gap-3 px-4 py-2 text-xs font-bold text-plum-600 hover:text-plum-900 hover:bg-white/60 rounded-xl transition cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-plum-600 hover:text-plum-900 hover:bg-white/60 rounded-lg transition cursor-pointer"
               >
-                <RotateCcw size={15} /> Reset Data Demo
+                <RotateCcw size={14} /> Reset Data Demo
               </button>
             )}
             <button
               onClick={handleLogout}
-              className="w-full flex items-center gap-3 px-4 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
             >
-              <LogOut size={15} /> Keluar (Logout)
+              <LogOut size={14} /> Keluar (Logout)
             </button>
           </div>
         </div>
@@ -248,9 +248,9 @@ export default function App() {
           ─ flex-1 + min-w-0 mencegah overflow horizontal
           ─ overflow-y-auto membuat konten utama scroll mandiri
           ─ h-screen pada desktop agar batas tinggi jelas          */}
-      <main className="flex-1 min-w-0 overflow-y-auto lg:h-screen p-4 sm:p-6 lg:p-8 lg:pl-10">
+      <main className="flex-1 min-w-0 overflow-y-auto lg:h-screen p-4 sm:p-5 lg:p-6">
         {/* TOP BAR / HEADER */}
-        <div className="flex items-center justify-between gap-3 mb-6 relative">
+        <div className="flex items-center justify-between gap-3 mb-5 relative">
           <div className="flex items-center gap-3">
             <button
               className="lg:hidden p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-2xl bg-white border border-line/70 text-plum-800 shadow-soft cursor-pointer hover:bg-input transition-colors duration-150"

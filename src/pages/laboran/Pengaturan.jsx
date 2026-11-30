@@ -3,12 +3,12 @@ import {Save,Building2,ShieldCheck,Palette,Bell,Check} from 'lucide-react'
 import {Btn,Card,PageHead,Field,cx} from '../../components/ui.jsx'
 
 const Sec=({t,d,icon:Icon,children})=>(
-  <Card className="p-7 mb-6 bg-white border border-line/70">
-    <div className="flex items-center gap-2.5 mb-1">
-      {Icon&&<Icon size={18} className="text-plum-700"/>}
-      <h2 className="font-extrabold text-base text-plum-900">{t}</h2>
+  <Card className="p-4 sm:p-5 mb-4 bg-white border border-line/70">
+    <div className="flex items-center gap-2 mb-1">
+      {Icon&&<Icon size={17} className="text-plum-700"/>}
+      <h2 className="font-bold text-[1.0625rem] text-plum-900">{t}</h2>
     </div>
-    <p className="text-xs font-medium text-plum-500 mb-5">{d}</p>
+    <p className="text-xs font-medium text-plum-500 mb-4">{d}</p>
     {children}
   </Card>
 )

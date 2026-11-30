@@ -89,61 +89,61 @@ export default function MhsBeranda({store:{s,toast},go}){
   ]
 
   return(
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* Header Greeting Banner */}
-      <div className="bg-white p-6 sm:p-7 rounded-card border border-line/70 shadow-soft flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
+      <div className="bg-white p-4 sm:p-5 rounded-card border border-line/70 shadow-soft flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 animate-pulse"/>
-            <span className="text-xs font-bold uppercase tracking-wider text-plum-600">
+          <div className="flex items-center gap-2 mb-1">
+            <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"/>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-plum-600">
               Portal Layanan Laboratorium Terpadu
             </span>
           </div>
-          <h1 className="text-[1.625rem] font-black text-plum-900 tracking-tight leading-[1.25]">
+          <h1 className="text-[1.375rem] sm:text-[1.4375rem] font-extrabold text-plum-900 tracking-tight leading-[1.25]">
             Selamat Datang, {student.name}
           </h1>
-          <p className="text-[0.875rem] font-medium text-plum-600 mt-1 leading-[1.5]">
+          <p className="text-xs sm:text-[0.84rem] font-medium text-plum-600 mt-0.5 leading-[1.45]">
             NIM: <span className="font-mono font-bold tabular-nums text-plum-800">{student.nim}</span> • Program Studi {student.prodi}
           </p>
         </div>
 
-        <div className="flex items-center gap-3 w-full md:w-auto">
-          <Btn onClick={()=>go('m-katalog')} className="w-full md:w-auto shadow-sm">
-            <Boxes size={15}/> Jelajahi Katalog Alat
+        <div className="flex items-center gap-2.5 w-full md:w-auto">
+          <Btn onClick={()=>go('m-katalog')} className="w-full md:w-auto shadow-xs">
+            <Boxes size={14}/> Jelajahi Katalog Alat
           </Btn>
         </div>
       </div>
 
       {/* Bento Grid: 4 Metric Cards */}
-      <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-5">
+      <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {metrics.map(m=>{
           const Icon=m.icon
           return(
             <Card
               key={m.title}
               onClick={m.action}
-              className="p-6 bg-white hover:border-plum-400/50 hover:-translate-y-0.5 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group"
+              className="p-4 sm:p-4.5 bg-white hover:border-plum-400/50 hover:-translate-y-0.5 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group"
             >
               <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-xs font-bold text-plum-500 uppercase tracking-wider">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-[11px] font-bold text-plum-500 uppercase tracking-wider">
                     {m.title}
                   </span>
-                  <div className="w-9 h-9 rounded-2xl bg-panel grid place-items-center text-plum-700 group-hover:bg-plum-600 group-hover:text-white transition">
-                    <Icon size={18}/>
+                  <div className="w-8 h-8 rounded-xl bg-panel grid place-items-center text-plum-700 group-hover:bg-plum-600 group-hover:text-white transition">
+                    <Icon size={16}/>
                   </div>
                 </div>
-                {/* Angka metrik: 24px/800 + tabular-nums */}
-                <div className="text-[1.5rem] font-black text-plum-900 tracking-tight leading-[1.2] tabular-nums metric truncate">
+                {/* Angka metrik: 22–24px/800 + tabular-nums */}
+                <div className="text-[1.375rem] sm:text-[1.4375rem] font-extrabold text-plum-900 tracking-tight leading-[1.2] tabular-nums metric truncate">
                   {m.val}
                 </div>
                 <Badge t={m.tone} className="mt-1">
                   {m.badge}
                 </Badge>
               </div>
-              <div className="pt-4 mt-4 border-t border-line/50 flex items-center justify-between text-xs text-plum-700">
+              <div className="pt-3 mt-3 border-t border-line/50 flex items-center justify-between text-xs text-plum-700">
                 <span className="truncate pr-2 font-medium">{m.sub}</span>
-                <ArrowUpRight size={14} className="text-plum-400 group-hover:text-plum-800 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition shrink-0"/>
+                <ArrowUpRight size={13} className="text-plum-400 group-hover:text-plum-800 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition shrink-0"/>
               </div>
             </Card>
           )
@@ -151,12 +151,12 @@ export default function MhsBeranda({store:{s,toast},go}){
       </div>
 
       {/* Main Content: 2 Columns */}
-      <div className="grid xl:grid-cols-[1.5fr_1fr] gap-8 items-start">
+      <div className="grid xl:grid-cols-[1.5fr_1fr] gap-5 items-start">
         {/* Left Column: Active Agenda */}
-        <Card className="p-6 sm:p-7 bg-white border border-line/70">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-5 mb-6 border-b border-line/60">
+        <Card className="p-4 sm:p-5 bg-white border border-line/70">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-line/60">
             <div>
-              <h2 className="text-lg font-extrabold text-plum-900">Agenda & Pengingat Aktif</h2>
+              <h2 className="text-[1.0625rem] font-bold text-plum-900">Agenda & Pengingat Aktif</h2>
               <p className="text-xs font-semibold text-plum-500 mt-0.5">
                 Pantau kesiapan alat di loket lab dan jadwal pengembalian fisik
               </p>
@@ -233,58 +233,58 @@ export default function MhsBeranda({store:{s,toast},go}){
         </Card>
 
         {/* Right Column: Practical Guides & Lab Hours */}
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* Quick Step Guide */}
-          <Card className="p-6 bg-panel border border-line/60">
-            <div className="flex items-center gap-2 mb-4">
-              <BookOpen size={18} className="text-plum-700"/>
-              <h3 className="font-extrabold text-xs text-plum-900 uppercase tracking-wider">
+          <Card className="p-4 sm:p-5 bg-panel border border-line/60">
+            <div className="flex items-center gap-2 mb-3">
+              <BookOpen size={16} className="text-plum-700"/>
+              <h3 className="font-bold text-xs text-plum-900 uppercase tracking-wider">
                 Alur Praktis Peminjaman Lab
               </h3>
             </div>
-            <div className="space-y-3 text-xs text-plum-800">
-              <div className="flex items-start gap-3 bg-white p-3.5 rounded-xl border border-line/50">
-                <div className="w-6 h-6 rounded-full bg-plum-700 text-white font-black grid place-items-center shrink-0 text-xs">
+            <div className="space-y-2 text-xs text-plum-800">
+              <div className="flex items-start gap-2.5 bg-white p-3 rounded-xl border border-line/50">
+                <div className="w-5 h-5 rounded-full bg-plum-700 text-white font-black grid place-items-center shrink-0 text-[11px]">
                   1
                 </div>
                 <div>
                   <p className="font-extrabold text-plum-900">Pilih Alat & Ajukan Jadwal</p>
-                  <p className="text-plum-600 text-xs mt-0.5">Buka katalog, periksa ketersediaan stok, dan kirim formulir keperluan praktikum.</p>
+                  <p className="text-plum-600 text-[11px] mt-0.5">Buka katalog, periksa ketersediaan stok, dan kirim formulir keperluan praktikum.</p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 bg-white p-3.5 rounded-xl border border-line/50">
-                <div className="w-6 h-6 rounded-full bg-plum-700 text-white font-black grid place-items-center shrink-0 text-xs">
+              <div className="flex items-start gap-2.5 bg-white p-3 rounded-xl border border-line/50">
+                <div className="w-5 h-5 rounded-full bg-plum-700 text-white font-black grid place-items-center shrink-0 text-[11px]">
                   2
                 </div>
                 <div>
                   <p className="font-extrabold text-plum-900">Validasi Laboran & Tiket QR</p>
-                  <p className="text-plum-600 text-xs mt-0.5">Saat pengajuan disetujui, tunjukkan tiket QR digital di loket serah-terima fisik laboratorium.</p>
+                  <p className="text-plum-600 text-[11px] mt-0.5">Saat pengajuan disetujui, tunjukkan tiket QR digital di loket serah-terima fisik laboratorium.</p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 bg-white p-3.5 rounded-xl border border-line/50">
-                <div className="w-6 h-6 rounded-full bg-plum-700 text-white font-black grid place-items-center shrink-0 text-xs">
+              <div className="flex items-start gap-2.5 bg-white p-3 rounded-xl border border-line/50">
+                <div className="w-5 h-5 rounded-full bg-plum-700 text-white font-black grid place-items-center shrink-0 text-[11px]">
                   3
                 </div>
                 <div>
                   <p className="font-extrabold text-plum-900">Kembalikan Tepat Waktu</p>
-                  <p className="text-plum-600 text-xs mt-0.5">Pastikan kelengkapan probe dan kabel utuh sesuai SOP untuk menghindari denda keterlambatan.</p>
+                  <p className="text-plum-600 text-[11px] mt-0.5">Pastikan kelengkapan probe dan kabel utuh sesuai SOP untuk menghindari denda keterlambatan.</p>
                 </div>
               </div>
             </div>
           </Card>
 
           {/* Lab Rules Summary */}
-          <Card className="p-6 bg-white border border-line/70">
-            <div className="flex items-center gap-2 mb-3">
-              <CheckCircle2 size={16} className="text-emerald-700"/>
+          <Card className="p-4 sm:p-5 bg-white border border-line/70">
+            <div className="flex items-center gap-2 mb-2.5">
+              <CheckCircle2 size={15} className="text-emerald-700"/>
               <h3 className="font-bold text-sm text-plum-900">Jam Layanan Laboratorium</h3>
             </div>
             <p className="text-xs text-plum-600 leading-relaxed font-medium">
               Loket Pelayanan Laboratorium buka hari <b>Senin – Jumat</b> pukul <b>08.00 – 16.00 WIB</b>. Pengembalian melewati tenggat dikenakan denda keterlambatan Rp 5.000 / hari kerja.
             </p>
-            <div className="mt-4 pt-4 border-t border-line/50 flex items-center justify-between text-xs">
+            <div className="mt-3.5 pt-3.5 border-t border-line/50 flex items-center justify-between text-xs">
               <span className="text-plum-500 font-medium">Ada kendala alat praktikum?</span>
               <button
                 onClick={()=>go('m-riwayat')}

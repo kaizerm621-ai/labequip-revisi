@@ -19,7 +19,7 @@ const tone={
 }
 
 export const Badge=({t='mute',className,children})=>(
-  <span className={cx('inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold leading-[1.3] tracking-wide transition-colors duration-150',tone[t]||tone.mute,className)}>
+  <span className={cx('inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.72rem] sm:text-xs font-semibold leading-[1.25] tracking-wide transition-colors duration-150',tone[t]||tone.mute,className)}>
     {children}
   </span>
 )
@@ -28,8 +28,8 @@ export const Btn=({v='dark',className,...p})=>(
   <button
     {...p}
     className={cx(
-      'inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 min-h-[42px] sm:min-h-[38px] text-xs font-bold transition-all duration-150 ease-out cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-plum-600 focus-visible:ring-offset-1 disabled:opacity-50 disabled:pointer-events-none disabled:cursor-not-allowed select-none',
-      v==='dark'&&'bg-plum-800 text-white hover:bg-plum-900 hover:text-white shadow-sm',
+      'inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 min-h-[36px] sm:min-h-[34px] text-xs font-bold transition-all duration-150 ease-out cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-plum-600 focus-visible:ring-offset-1 disabled:opacity-50 disabled:pointer-events-none disabled:cursor-not-allowed select-none',
+      v==='dark'&&'bg-plum-800 text-white hover:bg-plum-900 hover:text-white shadow-xs',
       v==='ok'&&'bg-emerald-100 text-emerald-950 border border-emerald-300 hover:bg-emerald-200 hover:text-emerald-950',
       v==='ghost'&&'bg-white text-plum-800 border border-line/80 hover:bg-panel hover:text-plum-900 hover:border-plum-400/60',
       v==='bad'&&'bg-rose-100 text-rose-950 border border-rose-300 hover:bg-rose-200 hover:text-rose-950',
@@ -40,14 +40,14 @@ export const Btn=({v='dark',className,...p})=>(
 )
 
 export const SearchBox=({value,onChange,ph='Cari...',ariaLabel})=> (
-  <label className="flex items-center gap-2 rounded-full bg-input px-4 min-h-[44px] h-11 w-full max-w-sm border border-transparent focus-within:border-plum-400 focus-within:bg-white transition-all duration-150">
-    <Search size={16} className="text-plum-400 shrink-0"/>
+  <label className="flex items-center gap-2 rounded-full bg-input px-3.5 min-h-[40px] h-10 w-full max-w-sm border border-transparent focus-within:border-plum-400 focus-within:bg-white transition-all duration-150">
+    <Search size={15} className="text-plum-400 shrink-0"/>
     <input
       value={value}
       onChange={e=>onChange(e.target.value)}
       placeholder={ph}
       aria-label={ariaLabel || ph}
-      className="bg-transparent outline-none text-sm w-full placeholder:text-plum-400 text-plum-900 font-medium"
+      className="bg-transparent outline-none text-xs sm:text-[0.84rem] w-full placeholder:text-plum-400 text-plum-900 font-medium"
     />
     {value&&(
       <button
@@ -64,16 +64,16 @@ export const SearchBox=({value,onChange,ph='Cari...',ariaLabel})=> (
 )
 
 export const Tabs=({items,value,onChange})=>(
-  <div className="flex gap-2 flex-wrap items-center">
+  <div className="flex gap-1.5 flex-wrap items-center">
     {items.map(([k,l])=>(
       <button
         key={k}
         type="button"
         onClick={()=>onChange(k)}
         className={cx(
-          'rounded-full px-4 py-2 min-h-[40px] sm:min-h-[36px] text-xs font-bold transition-all duration-150 ease-out cursor-pointer active:scale-[0.98] select-none',
+          'rounded-full px-3 py-1.5 min-h-[34px] sm:min-h-[32px] text-xs font-bold transition-all duration-150 ease-out cursor-pointer active:scale-[0.98] select-none',
           value===k
-            ?'bg-plum-800 text-white shadow-sm hover:bg-plum-900 hover:text-white border border-transparent'
+            ?'bg-plum-800 text-white shadow-xs hover:bg-plum-900 hover:text-white border border-transparent'
             :'bg-white text-plum-800 border border-line/80 hover:bg-panel hover:text-plum-900 hover:border-plum-400/60'
         )}
       >
@@ -84,11 +84,11 @@ export const Tabs=({items,value,onChange})=>(
 )
 
 export const PageHead=({title,sub,action})=>(
-  <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
+  <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
     <div>
-      {/* 26–28px / 800 — sesuai skala h1 tailwind */}
-      <h1 className="text-[1.625rem] font-extrabold text-plum-900 tracking-tight leading-[1.25]">{title}</h1>
-      {sub&&<p className="text-[0.875rem] font-medium text-plum-500 mt-1 max-w-2xl leading-[1.5]">{sub}</p>}
+      {/* 22–23px / 800 — skala kepadatan ringkas */}
+      <h1 className="text-[1.375rem] sm:text-[1.4375rem] font-extrabold text-plum-900 tracking-tight leading-[1.25]">{title}</h1>
+      {sub&&<p className="text-xs sm:text-[0.84rem] font-medium text-plum-500 mt-1 max-w-2xl leading-[1.45]">{sub}</p>}
     </div>
     {action&&<div className="flex items-center gap-2">{action}</div>}
   </div>

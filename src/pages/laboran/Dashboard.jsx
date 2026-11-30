@@ -80,14 +80,14 @@ export default function Dashboard({store:{s,up,toast},go}){
         sub="Pusat Manajemen Laboratorium Pendidikan Teknologi Informasi — FKIP Unsulbar • Monitoring inventaris, verifikasi antrean, dan serah-terima alat real-time"
       />
 
-      <div className="grid xl:grid-cols-[1fr_384px] gap-8">
+      <div className="grid xl:grid-cols-[1fr_320px] lg:grid-cols-[1fr_290px] gap-5">
         {/* Left Column: Tasks needing action */}
-        <Card className="p-5 sm:p-8 flex flex-col justify-between bg-white border border-line/70">
+        <Card className="p-4 sm:p-5 flex flex-col justify-between bg-white border border-line/70">
           <div>
-            <div className="flex flex-wrap justify-between items-start gap-4 border-b border-line/50 pb-5 mb-6">
+            <div className="flex flex-wrap justify-between items-start gap-3 border-b border-line/50 pb-4 mb-5">
               <div>
-            <h2 className="text-[1.125rem] font-extrabold text-plum-900 tracking-tight leading-[1.35]">Tugas Perlu Tindakan</h2>
-                <p className="text-[0.875rem] text-plum-500 font-medium mt-0.5 leading-[1.5]">Selesaikan verifikasi pengajuan agar praktikum mahasiswa berjalan lancar.</p>
+                <h2 className="text-[1.0625rem] font-bold text-plum-900 tracking-tight leading-[1.3]">Tugas Perlu Tindakan</h2>
+                <p className="text-xs sm:text-[0.84rem] text-plum-500 font-medium mt-0.5 leading-[1.45]">Selesaikan verifikasi pengajuan agar praktikum mahasiswa berjalan lancar.</p>
               </div>
               <span className="flex items-center gap-2 bg-panel border border-line/60 rounded-full px-4 py-1.5 text-xs font-bold text-plum-800">
                 <span className={`w-2 h-2 rounded-full ${tasks.length>0?'bg-amber-500':'bg-emerald-500'}`}/>
@@ -171,45 +171,45 @@ export default function Dashboard({store:{s,up,toast},go}){
         </Card>
 
         {/* Right Column: Key Metrics & Status */}
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* Card 1: Ketersediaan Stok */}
-          <Card className="p-7 bg-white border border-line/70 flex flex-col justify-between">
-            <div className="flex justify-between items-center mb-2">
-              <h3 className="font-extrabold text-sm text-plum-900">Ketersediaan Stok Alat</h3>
-              <span className="grid place-items-center w-8 h-8 rounded-full bg-panel text-plum-700 border border-line/40">
-                <Boxes size={16}/>
+          <Card className="p-4 sm:p-5 bg-white border border-line/70 flex flex-col justify-between">
+            <div className="flex justify-between items-center mb-1.5">
+              <h3 className="font-bold text-[0.9375rem] text-plum-900">Ketersediaan Stok Alat</h3>
+              <span className="grid place-items-center w-7 h-7 rounded-full bg-panel text-plum-700 border border-line/40">
+                <Boxes size={15}/>
               </span>
             </div>
-            <div className="flex items-baseline gap-2 mt-2">
-              <span className="text-4xl font-black text-plum-900 tracking-tight">{stockPercentage}%</span>
+            <div className="flex items-baseline gap-2 mt-1.5">
+              <span className="text-[1.4375rem] sm:text-[1.5rem] font-extrabold text-plum-900 tracking-tight">{stockPercentage}%</span>
               <Badge t="ok">Stok Terjaga</Badge>
             </div>
-            <div className="h-2.5 rounded-full bg-panel mt-4 p-0.5 border border-line/40 overflow-hidden">
+            <div className="h-2 rounded-full bg-panel mt-3 p-0.5 border border-line/40 overflow-hidden">
               <div
                 className="h-full rounded-full bg-emerald-600 transition-all duration-500"
                 style={{width:`${stockPercentage}%`}}
               />
             </div>
-            <p className="text-xs font-medium text-plum-600 mt-3 leading-relaxed">
+            <p className="text-xs font-medium text-plum-600 mt-2.5 leading-relaxed">
               {availableAssets} dari {totalAssets} tipe inventaris siap dipinjam ({totalStock} unit fisik).
             </p>
           </Card>
 
           {/* Card 2: Tingkat Pengembalian Tepat Waktu */}
-          <Card className="p-7 bg-white border border-line/70 flex flex-col justify-between">
-            <div className="flex justify-between items-center mb-2">
-              <h3 className="font-extrabold text-sm text-plum-900">Kedisiplinan Pengembalian</h3>
-              <span className="grid place-items-center w-8 h-8 rounded-full bg-panel text-plum-700 border border-line/40">
-                <RotateCcw size={16}/>
+          <Card className="p-4 sm:p-5 bg-white border border-line/70 flex flex-col justify-between">
+            <div className="flex justify-between items-center mb-1.5">
+              <h3 className="font-bold text-[0.9375rem] text-plum-900">Kedisiplinan Pengembalian</h3>
+              <span className="grid place-items-center w-7 h-7 rounded-full bg-panel text-plum-700 border border-line/40">
+                <RotateCcw size={15}/>
               </span>
             </div>
-            <div className="flex items-baseline gap-2 mt-2">
-              <span className="text-4xl font-black text-plum-900 tracking-tight">{returnPercentage}%</span>
+            <div className="flex items-baseline gap-2 mt-1.5">
+              <span className="text-[1.4375rem] sm:text-[1.5rem] font-extrabold text-plum-900 tracking-tight">{returnPercentage}%</span>
               <Badge t={lateReturnsCount>0?'warn':'ok'}>
                 {lateReturnsCount>0?`${lateReturnsCount} Terlambat`:'100% Tepat Waktu'}
               </Badge>
             </div>
-            <p className="text-xs font-semibold text-plum-700 mt-3">
+            <p className="text-xs font-semibold text-plum-700 mt-2.5">
               {onTimeReturns} Transaksi tepat waktu • {lateReturnsCount} Kena Denda
             </p>
             <p className="text-xs font-medium text-plum-500 mt-1 leading-relaxed">
