@@ -1,6 +1,7 @@
-import {useState} from 'react'
-import {Plus,QrCode,Check,X,Clock,AlertCircle} from 'lucide-react'
+import {useMemo,useState} from 'react'
+import {Plus,QrCode,ScanLine,Camera,Check,X,Clock,AlertCircle} from 'lucide-react'
 import {Btn,Badge,SearchBox,Tabs,PageHead,Pager,Modal,Field,EmptyState,DeadlineBadge} from '../../components/ui.jsx'
+import {QrCodeBox,QrScannerBox,findLoanByQrPayload} from '../../components/QrTools.jsx'
 import Table,{Td,Who} from '../../components/Table.jsx'
 
 const tabs=[
@@ -29,69 +30,111 @@ const cleanNote=(note)=>{
   return cleaned || null
 }
 
-export default function Peminjaman({store:{s,up,toast}}){
+export default function Peminjaman({store:{s,up,toast,approveLoan,rejectLoan,confirmHandoverQr,createManualLoan}}){
   const [q,setQ]=useState('')
   const [tab,setTab]=useState('all')
   const [qrModal,setQrModal]=useState(null)
+  const [scanMode,setScanMode]=useState(false)
+  const [loketScanModal,setLoketScanModal]=useState(false)
   const [rejectModal,setRejectModal]=useState(null)
   const [rejectReason,setRejectReason]=useState('')
   const [man,setMan]=useState(false)
-  const [form,setForm]=useState({who:'',nim:'',tool:'',qty:1,dueDate:''})
+  const [form,setForm]=useState({who:'',nim:'',tool:'',selectedBarangIds:[],qty:1,dueDate:''})
   const [errors,setErrors]=useState({})
 
   const setStatus=(id,st,note)=>{
     up('loans',a=>(a||[]).map(l=>l.id===id?{...l,st,note:note||l.note}:l))
   }
 
-  const handleApprove=(l)=>{
-    setStatus(l.id,'Siap Ambil','Disetujui Laboran • Siap diambil di loket')
+  const handleApprove=async(l)=>{
+    if(approveLoan){
+      const res=await approveLoan(l)
+      if(!res?.ok) return
+    }else{
+      setStatus(l.id,'Siap Ambil','Disetujui Laboran • Siap diambil di loket')
+    }
     if(toast) toast(`Pengajuan ${l.tool} (${l.who}) telah disetujui.`, 'ok', 'Disetujui')
   }
 
-  const handleReject=()=>{
+  const handleReject=async()=>{
     if(!rejectModal) return
     const reason=rejectReason.trim()||'Jadwal bertabrakan dengan modul praktikum reguler.'
-    setStatus(rejectModal.id,'Ditolak',`Alasan: ${reason}`)
+    if(rejectLoan){
+      const res=await rejectLoan(rejectModal,reason)
+      if(!res?.ok) return
+    }else{
+      setStatus(rejectModal.id,'Ditolak',`Alasan: ${reason}`)
+    }
     if(toast) toast(`Pengajuan ${rejectModal.tool} ditolak.`, 'bad', 'Pengajuan Ditolak')
     setRejectModal(null)
     setRejectReason('')
   }
 
-  const handleConfirmQr=()=>{
+  const handleConfirmQr=async()=>{
     if(!qrModal) return
-    const dueStr = qrModal.dueDate || '7 Hari Kerja Sesuai SOP'
-    const newRetId = `#RET-2026-${String(45 + (s.returns||[]).length).padStart(3,'0')}`
-    setStatus(qrModal.id,'Dipinjam',`Tenggat: ${dueStr}`)
-    up('loans', a=>(a||[]).map(l=>l.id===qrModal.id?{...l, returnId:newRetId}:l))
-    up('returns', prev=>{
-      const exists = (prev||[]).find(r=>r.loanId===qrModal.id)
-      if(exists) return prev
-      const newRet = {
-        id: newRetId,
-        loanId: qrModal.id,
-        who: qrModal.who,
-        meta: qrModal.meta || 'Mahasiswa PTI',
-        tool: qrModal.tool,
-        code: qrModal.code || '-',
-        qty: `${qrModal.qty||1} Unit`,
-        due: `Tenggat ${dueStr}`,
-        back: 'Sedang Dipinjam (Menunggu Loket)',
-        cond: 'Sedang Dipinjam • Menunggu Scan QR di Loket',
-        st: 'Menunggu',
-        fine: 0
-      }
-      return [newRet, ...(prev||[])]
-    })
+    if(confirmHandoverQr){
+      const res=await confirmHandoverQr(qrModal)
+      if(!res?.ok) return
+    }else{
+      const dueStr = qrModal.dueDate || '7 Hari Kerja Sesuai SOP'
+      const newRetId = `#RET-2026-${String(45 + (s.returns||[]).length).padStart(3,'0')}`
+      setStatus(qrModal.id,'Dipinjam',`Tenggat: ${dueStr}`)
+      up('loans', a=>(a||[]).map(l=>l.id===qrModal.id?{...l, returnId:newRetId}:l))
+      up('returns', prev=>{
+        const exists = (prev||[]).find(r=>r.loanId===qrModal.id)
+        if(exists) return prev
+        const newRet = {
+          id: newRetId,
+          loanId: qrModal.id,
+          who: qrModal.who,
+          meta: qrModal.meta || 'Mahasiswa PTI',
+          tool: qrModal.tool,
+          code: qrModal.code || '-',
+          qty: `${qrModal.qty||1} Unit`,
+          due: `Tenggat ${dueStr}`,
+          back: 'Sedang Dipinjam (Menunggu Loket)',
+          cond: 'Sedang Dipinjam • Menunggu Scan QR di Loket',
+          st: 'Menunggu',
+          fine: 0
+        }
+        return [newRet, ...(prev||[])]
+      })
+    }
     if(toast) toast(`Serah-terima fisik ${qrModal.tool} selesai. Status diubah ke Sedang Dipinjam & terdaftar di antrean Pengembalian.`, 'ok', 'Verifikasi Berhasil')
+    setScanMode(false)
     setQrModal(null)
   }
 
-  const handleAddManual=()=>{
+  const handleLoketScan=async(decodedText)=>{
+    const matched=findLoanByQrPayload(s.loans||[],decodedText)
+    if(!matched){
+      if(toast) toast(`QR "${decodedText}" tidak ditemukan dalam data peminjaman.`, 'bad', 'QR Tidak Cocok')
+      return
+    }
+    if(matched.st!=='Siap Ambil'){
+      if(toast) toast(`Peminjaman #PINJAM-${matched.id} (${matched.tool}) berstatus "${matched.st}", hanya status Siap Ambil yang bisa serah-terima.`, 'warn', 'Belum Siap Serah-Terima')
+      setLoketScanModal(false)
+      setScanMode(false)
+      return
+    }
+    if(confirmHandoverQr){
+      const res=await confirmHandoverQr(matched)
+      if(!res?.ok) return
+    }
+    if(toast) toast(`QR valid! Serah-terima fisik ${matched.tool} untuk ${matched.who} berhasil diproses.`, 'ok', 'Serah-Terima QR Berhasil')
+    setLoketScanModal(false)
+    setScanMode(false)
+    setQrModal(null)
+  }
+
+  const availableUnitsList=(s.assets||[]).flatMap(a=>(a.availableUnits||[]).map(u=>({...u,groupName:a.name})))
+
+  const handleAddManual=async()=>{
     const newErrors={}
     if(!form.who.trim()) newErrors.who='Nama peminjam wajib diisi.'
     if(!form.nim.trim()) newErrors.nim='NIM peminjam wajib diisi.'
-    if(!form.tool.trim()) newErrors.tool='Nama alat praktikum wajib diisi.'
-    const qtyNum=parseInt(form.qty,10)
+    if(!form.tool.trim() && form.selectedBarangIds.length===0) newErrors.tool='Nama alat praktikum wajib diisi.'
+    const qtyNum=form.selectedBarangIds.length>0 ? form.selectedBarangIds.length : (parseInt(form.qty,10)||0)
     if(isNaN(qtyNum)||qtyNum<=0) newErrors.qty='Jumlah unit minimal 1 unit.'
 
     if(Object.keys(newErrors).length>0){
@@ -101,25 +144,37 @@ export default function Peminjaman({store:{s,up,toast}}){
     }
 
     setErrors({})
-    const defaultDue=new Date(Date.now()+7*24*60*60*1000).toISOString().split('T')[0]
-    const newLoan={
-      id:Date.now(),
-      who:form.who.trim(),
-      meta:`NIM: ${form.nim.trim()} • Mahasiswa`,
-      tool:form.tool.trim(),
-      qty:qtyNum,
-      code:'-',
-      date:new Date().toLocaleDateString('id-ID'),
-      dueDate:form.dueDate||defaultDue,
-      st:'Siap Ambil',
-      purpose:'Peminjaman Manual Terdaftar di Loket',
-      note:'Tercatat oleh Laboran langsung di loket'
+    if(createManualLoan){
+      const res=await createManualLoan({
+        who:form.who,
+        nim:form.nim,
+        tool:form.tool,
+        qtyNum,
+        dueDate:form.dueDate,
+        selectedBarangIds:form.selectedBarangIds
+      })
+      if(!res?.ok) return
+    }else{
+      const defaultDue=new Date(Date.now()+7*24*60*60*1000).toISOString().split('T')[0]
+      const newLoan={
+        id:Date.now(),
+        who:form.who.trim(),
+        meta:`NIM: ${form.nim.trim()} • Mahasiswa`,
+        tool:form.tool.trim(),
+        qty:qtyNum,
+        code:'-',
+        date:new Date().toLocaleDateString('id-ID'),
+        dueDate:form.dueDate||defaultDue,
+        st:'Siap Ambil',
+        purpose:'Peminjaman Manual Terdaftar di Loket',
+        note:'Tercatat oleh Laboran langsung di loket'
+      }
+      up('loans',a=>[newLoan,...(a||[])])
     }
 
-    up('loans',a=>[newLoan,...(a||[])])
     if(toast) toast(`Peminjaman manual untuk ${form.who} berhasil dicatat.`, 'ok', 'Tersimpan')
     setMan(false)
-    setForm({who:'',nim:'',tool:'',qty:1,dueDate:''})
+    setForm({who:'',nim:'',tool:'',selectedBarangIds:[],qty:1,dueDate:''})
   }
 
   const countByTab=(k)=>{
@@ -127,11 +182,11 @@ export default function Peminjaman({store:{s,up,toast}}){
     return (s.loans||[]).filter(l=>l.st===k).length
   }
 
-  const list=(s.loans||[]).filter(l=>{
+  const list=useMemo(()=>(s.loans||[]).filter(l=>{
     const matchTab=tab==='all'||l.st===tab
     const matchQ=(l.who+l.code+l.tool+(l.purpose||'')+(l.note||'')).toLowerCase().includes(q.toLowerCase())
     return matchTab&&matchQ
-  })
+  }),[s.loans,tab,q])
 
   return(
     <>
@@ -139,9 +194,14 @@ export default function Peminjaman({store:{s,up,toast}}){
         title="MANAJEMEN PEMINJAMAN"
         sub="Verifikasi pengajuan alat masuk, proses serah-terima tiket QR fisik di loket, dan pantau tenggat pengembalian"
         action={
-          <Btn onClick={()=>setMan(true)}>
-            <Plus size={15}/> Catat Pinjam Manual
-          </Btn>
+          <div className="flex flex-wrap items-center gap-2">
+            <Btn v="ghost" onClick={()=>setLoketScanModal(true)}>
+              <ScanLine size={15}/> Scan QR Serah-Terima
+            </Btn>
+            <Btn onClick={()=>setMan(true)}>
+              <Plus size={15}/> Catat Pinjam Manual
+            </Btn>
+          </div>
         }
       />
 
@@ -358,65 +418,92 @@ export default function Peminjaman({store:{s,up,toast}}){
       {qrModal&&(
         <Modal
           title="Verifikasi Serah-Terima Tiket QR Loket"
-          onClose={()=>setQrModal(null)}
+          onClose={()=>{setScanMode(false);setQrModal(null)}}
           maxWidth="max-w-md"
+          footer={
+            <div className="flex gap-3">
+              <Btn v="ghost" className="flex-1 min-h-[44px]" onClick={()=>{setScanMode(false);setQrModal(null)}}>
+                Batal
+              </Btn>
+              <Btn className="flex-1 min-h-[44px]" onClick={handleConfirmQr}>
+                Verifikasi &amp; Serahkan Alat
+              </Btn>
+            </div>
+          }
         >
           <div className="space-y-4 text-center">
-            <div className="p-5 rounded-2xl bg-white border-2 border-dashed border-plum-300">
-              <div className="flex items-center justify-between pb-3 mb-3 border-b border-line/50 text-left text-xs">
-                <div>
-                  <p className="font-extrabold text-plum-900">{qrModal.tool}</p>
-                  <p className="font-mono text-plum-500 text-xs">Kode Aset: {qrModal.code}</p>
+            {scanMode?(
+              <QrScannerBox
+                onScan={handleLoketScan}
+                onClose={()=>setScanMode(false)}
+                placeholder={`PINJAM:${qrModal.id_peminjaman||qrModal.id}`}
+                helperText="Pindai tiket QR mahasiswa dengan kamera atau masukkan kode manual di bawah."
+              />
+            ):(
+              <div className="p-5 rounded-2xl bg-white border-2 border-dashed border-plum-300">
+                <div className="flex items-center justify-between pb-3 mb-3 border-b border-line/50 text-left text-xs">
+                  <div>
+                    <p className="font-extrabold text-plum-900">{qrModal.tool}</p>
+                    <p className="font-mono text-plum-500 text-xs">Kode Aset: {qrModal.unitCodes?.length?qrModal.unitCodes.join(', '):qrModal.code}</p>
+                  </div>
+                  <Badge t="ok">TIKET TERVERIFIKASI</Badge>
                 </div>
-                <Badge t="ok">TIKET TERVERIFIKASI</Badge>
-              </div>
 
-              {/* QR Scanner Simulation */}
-              <div className="w-44 h-44 mx-auto bg-canvas rounded-2xl border-2 border-plum-600/30 p-2.5 grid place-items-center relative overflow-hidden">
-                <svg viewBox="0 0 160 160" className="w-full h-full text-plum-900">
-                  <rect width="160" height="160" fill="white" rx="6"/>
-                  <rect x="12" y="12" width="40" height="40" fill="#2d2232" rx="4"/>
-                  <rect x="20" y="20" width="24" height="24" fill="white"/>
-                  <rect x="26" y="26" width="12" height="12" fill="#2d2232"/>
-                  <rect x="108" y="12" width="40" height="40" fill="#2d2232" rx="4"/>
-                  <rect x="116" y="20" width="24" height="24" fill="white"/>
-                  <rect x="122" y="26" width="12" height="12" fill="#2d2232"/>
-                  <rect x="12" y="108" width="40" height="40" fill="#2d2232" rx="4"/>
-                  <rect x="20" y="116" width="24" height="24" fill="white"/>
-                  <rect x="26" y="122" width="12" height="12" fill="#2d2232"/>
-                  <rect x="64" y="24" width="8" height="20" fill="#2d2232"/>
-                  <rect x="80" y="16" width="16" height="8" fill="#2d2232"/>
-                  <rect x="72" y="60" width="16" height="16" fill="#2d2232"/>
-                  <rect x="24" y="64" width="16" height="8" fill="#2d2232"/>
-                  <rect x="112" y="64" width="24" height="8" fill="#2d2232"/>
-                  <rect x="60" y="96" width="28" height="8" fill="#2d2232"/>
-                  <rect x="100" y="96" width="12" height="20" fill="#2d2232"/>
-                  <rect x="124" y="116" width="16" height="16" fill="#2d2232"/>
-                  <rect x="68" y="124" width="20" height="12" fill="#2d2232"/>
-                </svg>
-                <div className="absolute inset-x-0 h-0.5 bg-emerald-500 shadow-[0_0_8px_#10b981] top-1/2 -translate-y-1/2" />
-              </div>
+                {/* Real QR Ticket */}
+                <div className="w-44 h-44 mx-auto bg-canvas rounded-2xl border-2 border-plum-600/30 p-2 grid place-items-center">
+                  <QrCodeBox
+                    value={`PINJAM:${qrModal.id_peminjaman||qrModal.id}`}
+                    size={146}
+                    fgColor="#221824"
+                  />
+                </div>
+                <p className="font-mono text-xs font-bold text-plum-700 mt-2">
+                  PINJAM:{qrModal.id_peminjaman||qrModal.id}
+                </p>
 
-              <div className="mt-3 text-xs text-left space-y-1 text-plum-700 pt-2 border-t border-line/40">
-                <p>Peminjam: <b className="text-plum-900">{qrModal.who}</b></p>
-                <p>Jumlah Fisik: <b className="text-plum-900">{qrModal.qty} Unit</b></p>
-                <p>Tenggat Pengembalian: <b className="text-plum-900">{qrModal.dueDate||'7 Hari SOP'}</b></p>
+                <div className="mt-3 text-xs text-left space-y-1 text-plum-700 pt-2 border-t border-line/40">
+                  <p>Peminjam: <b className="text-plum-900">{qrModal.who}</b></p>
+                  <p>Jumlah Fisik: <b className="text-plum-900">{qrModal.qty} Unit</b></p>
+                  <p>Tenggat Pengembalian: <b className="text-plum-900">{qrModal.dueDate||'7 Hari SOP'}</b></p>
+                </div>
               </div>
+            )}
+
+            <div className="flex justify-center">
+              <Btn
+                v="ghost"
+                className="text-xs"
+                onClick={()=>setScanMode(!scanMode)}
+              >
+                <Camera size={14}/> {scanMode?'Lihat Tiket QR':'Scan Tiket QR Kamera'}
+              </Btn>
             </div>
 
             <p className="text-xs text-plum-600 leading-relaxed">
               Klik konfirmasi setelah fisik alat dan kabel/probe diserahkan kepada mahasiswa.
             </p>
-
-            <div className="flex gap-3 pt-2">
-              <Btn v="ghost" className="flex-1" onClick={()=>setQrModal(null)}>
-                Batal
-              </Btn>
-              <Btn className="flex-1" onClick={handleConfirmQr}>
-                Verifikasi & Serahkan Alat
-              </Btn>
-            </div>
           </div>
+        </Modal>
+      )}
+
+      {/* MODAL SCAN QR LOKET SERAH-TERIMA */}
+      {loketScanModal&&(
+        <Modal
+          title="Scan QR Serah-Terima Loket"
+          onClose={()=>setLoketScanModal(false)}
+          maxWidth="max-w-md"
+          footer={
+            <Btn v="ghost" className="w-full min-h-[44px]" onClick={()=>setLoketScanModal(false)}>
+              Tutup Scanner
+            </Btn>
+          }
+        >
+          <QrScannerBox
+            onScan={handleLoketScan}
+            onClose={()=>setLoketScanModal(false)}
+            placeholder="PINJAM:1 atau PTI-OSC-001"
+            helperText="Arahkan kamera ke tiket QR mahasiswa (PINJAM:ID) atau ketik kode secara manual."
+          />
         </Modal>
       )}
 
@@ -426,6 +513,16 @@ export default function Peminjaman({store:{s,up,toast}}){
           title="Tolak Pengajuan Peminjaman"
           onClose={()=>setRejectModal(null)}
           maxWidth="max-w-md"
+          footer={
+            <div className="flex gap-3">
+              <Btn v="ghost" className="flex-1 min-h-[44px]" onClick={()=>setRejectModal(null)}>
+                Batal
+              </Btn>
+              <Btn v="bad" className="flex-1 min-h-[44px]" onClick={handleReject}>
+                Tolak Pengajuan
+              </Btn>
+            </div>
+          }
         >
           <div className="space-y-4">
             <p className="text-xs text-plum-600">
@@ -445,14 +542,6 @@ export default function Peminjaman({store:{s,up,toast}}){
                 className="mt-1 w-full rounded-xl border border-line bg-white p-3 text-sm font-medium outline-none text-plum-900 focus:border-plum-600 transition placeholder:text-plum-400"
               />
             </label>
-            <div className="flex gap-3 pt-2">
-              <Btn v="ghost" className="flex-1" onClick={()=>setRejectModal(null)}>
-                Batal
-              </Btn>
-              <Btn v="bad" className="flex-1" onClick={handleReject}>
-                Tolak Pengajuan
-              </Btn>
-            </div>
           </div>
         </Modal>
       )}
@@ -463,6 +552,16 @@ export default function Peminjaman({store:{s,up,toast}}){
           title="Catat Peminjaman Fisik Manual"
           onClose={()=>setMan(false)}
           maxWidth="max-w-md"
+          footer={
+            <div className="flex gap-3">
+              <Btn v="ghost" className="flex-1 min-h-[44px]" onClick={()=>setMan(false)}>
+                Batal
+              </Btn>
+              <Btn className="flex-1 min-h-[44px]" onClick={handleAddManual}>
+                Simpan Transaksi
+              </Btn>
+            </div>
+          }
         >
           <div className="space-y-4">
             <Field
@@ -487,16 +586,45 @@ export default function Peminjaman({store:{s,up,toast}}){
               error={errors.nim}
             />
 
-            <Field
-              label="Nama Alat Praktikum"
-              placeholder="Multimeter Digital Fluke 87V"
-              value={form.tool}
-              onChange={e=>{
-                setForm({...form,tool:e.target.value})
-                if(errors.tool) setErrors({...errors,tool:''})
-              }}
-              error={errors.tool}
-            />
+            {availableUnitsList.length>0?(
+              <label className="block text-xs font-bold text-plum-700">
+                Pilih Unit Alat Spesifik
+                <select
+                  value={form.selectedBarangIds[0]||''}
+                  onChange={e=>{
+                    const idNum=Number(e.target.value)
+                    const unit=availableUnitsList.find(u=>u.id_barang===idNum)
+                    setForm({
+                      ...form,
+                      selectedBarangIds:idNum?[idNum]:[],
+                      tool:unit?unit.nama_barang:'',
+                      qty:1
+                    })
+                    if(errors.tool) setErrors({...errors,tool:''})
+                  }}
+                  className="mt-1 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 min-h-[44px] text-sm font-medium outline-none text-plum-900 focus:border-plum-600 transition"
+                >
+                  <option value="">-- Pilih unit barang tersedia --</option>
+                  {availableUnitsList.map(u=>(
+                    <option key={u.id_barang} value={u.id_barang}>
+                      {u.kode_aset} — {u.nama_barang}
+                    </option>
+                  ))}
+                </select>
+                {errors.tool&&<span className="text-xs font-semibold text-rose-600 mt-1 block">{errors.tool}</span>}
+              </label>
+            ):(
+              <Field
+                label="Nama Alat Praktikum"
+                placeholder="Multimeter Digital Fluke 87V"
+                value={form.tool}
+                onChange={e=>{
+                  setForm({...form,tool:e.target.value})
+                  if(errors.tool) setErrors({...errors,tool:''})
+                }}
+                error={errors.tool}
+              />
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <Field
@@ -518,15 +646,6 @@ export default function Peminjaman({store:{s,up,toast}}){
                 onChange={e=>setForm({...form,dueDate:e.target.value})}
                 helper="Opsional (Default 7 hari)"
               />
-            </div>
-
-            <div className="flex gap-3 pt-3 border-t border-line/50">
-              <Btn v="ghost" className="flex-1" onClick={()=>setMan(false)}>
-                Batal
-              </Btn>
-              <Btn className="flex-1" onClick={handleAddManual}>
-                Simpan Transaksi
-              </Btn>
             </div>
           </div>
         </Modal>

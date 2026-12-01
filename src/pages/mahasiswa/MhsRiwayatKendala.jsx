@@ -26,18 +26,19 @@ const severityTone={
   Berat:'bad'
 }
 
-export default function MhsRiwayatKendala({store:{s,up,addNotification,toast},go}){
+export default function MhsRiwayatKendala({store:{s,up,addNotification,toast,createReport},go}){
   const [activeTab,setActiveTab]=useState('returns')
   const [q,setQ]=useState('')
   const [reportModal,setReportModal]=useState(false)
   const [formErrors,setFormErrors]=useState({})
 
   const student=s.auth?.name
-    ? {name:s.auth.name,nim:s.auth.nim||s.student?.nim||'H0724517',prodi:s.auth.prodi||s.student?.prodi||'Pendidikan Teknologi Informasi'}
-    : (s.student||{name:'Agussalim',nim:'H0724517',prodi:'Pendidikan Teknologi Informasi'})
+    ? {id_pengguna:s.auth.id_pengguna,name:s.auth.name,nim:s.auth.nim||s.student?.nim||'H0724517',prodi:s.auth.prodi||s.student?.prodi||'Pendidikan Teknologi Informasi'}
+    : (s.student||{id_pengguna:1,name:'Agussalim',nim:'H0724517',prodi:'Pendidikan Teknologi Informasi'})
 
   // Filter returns for student
   const myReturns=(s.returns||[]).filter(r=>
+    (student.id_pengguna && r.id_peminjam===student.id_pengguna)||
     r.who?.toLowerCase().includes(student.name.toLowerCase())||
     r.meta?.includes(student.nim)||
     r.who===student.name
@@ -45,6 +46,7 @@ export default function MhsRiwayatKendala({store:{s,up,addNotification,toast},go
 
   // Filter reports for student
   const myReports=(s.reports||[]).filter(r=>
+    (student.id_pengguna && r.id_pelapor===student.id_pengguna)||
     r.who?.toLowerCase().includes(student.name.toLowerCase())||
     r.meta?.includes(student.nim)||
     r.who===student.name
@@ -53,6 +55,7 @@ export default function MhsRiwayatKendala({store:{s,up,addNotification,toast},go
   // Report form state
   const [form,setForm]=useState({
     toolCode:s.assets?.[0]?.code||'ELK-ESP-015',
+    idDetailKembali:'',
     issueType:'Kerusakan Komponen / Retak Fisik',
     severity:'Sedang',
     description:''
@@ -63,7 +66,7 @@ export default function MhsRiwayatKendala({store:{s,up,addNotification,toast},go
   const completedReturns=myReturns.filter(r=>r.st==='Selesai').length
   const activeReports=myReports.filter(r=>r.st!=='Selesai').length
 
-  const handleCreateReport=()=>{
+  const handleCreateReport=async()=>{
     const errors={}
     if(!form.description.trim()){
       errors.description='Mohon isi uraian kronologi dan detail kendala yang dialami.'
@@ -77,43 +80,53 @@ export default function MhsRiwayatKendala({store:{s,up,addNotification,toast},go
 
     setFormErrors({})
     const selectedAsset=(s.assets||[]).find(a=>a.code===form.toolCode)||{name:'Peralatan Lab',code:form.toolCode}
-    const newReportId=`#LKP-2026-${String(14+(s.reports||[]).length).padStart(3,'0')}`
+    let newReportId=`#LKP-2026-${String(14+(s.reports||[]).length).padStart(3,'0')}`
 
-    const newReport={
-      id:newReportId,
-      who:student.name,
-      meta:`NIM: ${student.nim} • Mahasiswa`,
-      tool:selectedAsset.name,
-      code:selectedAsset.code,
-      issue:`[${form.issueType}] ${form.description.trim()}`,
-      severity:form.severity,
-      date:new Date().toLocaleDateString('id-ID'),
-      decision:'Menunggu verifikasi Asisten Laboratorium',
-      st:'Proses',
-      progress:'Laporan diterima • Menunggu inspeksi fisik loket'
-    }
-
-    // Save to store
-    up('reports',prevReports=>[newReport,...(prevReports||[])])
-
-    // Add notification
-    if(addNotification){
-      addNotification({
-        target:'mahasiswa',
+    if(createReport){
+      const res=await createReport({
+        toolCode:selectedAsset.code,
+        toolName:selectedAsset.name,
+        issueType:form.issueType,
+        severity:form.severity,
+        description:form.description.trim(),
+        idDetailKembali:form.idDetailKembali||null,
+        reporter:{id_pengguna:student.id_pengguna,name:student.name,nim:student.nim,meta:`NIM: ${student.nim} • Mahasiswa`}
+      })
+      if(!res?.ok) return
+      if(res.id) newReportId=res.id
+    }else{
+      const newReport={
+        id:newReportId,
         who:student.name,
-        title:`Laporan Kendala ${newReportId} Terkirim`,
-        message:`Laporan kendala untuk ${selectedAsset.name} telah masuk ke sistem Laboran untuk ditindaklanjuti.`,
-        type:'report',
-        link:'m-riwayat'
-      })
-      addNotification({
-        target:'laboran',
-        who:'Kelompok 2',
-        title:`Laporan Kendala Baru ${newReportId}`,
-        message:`${student.name} melaporkan kendala pada ${selectedAsset.name} (${form.severity}).`,
-        type:'report',
-        link:'laporan'
-      })
+        meta:`NIM: ${student.nim} • Mahasiswa`,
+        tool:selectedAsset.name,
+        code:selectedAsset.code,
+        issue:`[${form.issueType}] ${form.description.trim()}`,
+        severity:form.severity,
+        date:new Date().toLocaleDateString('id-ID'),
+        decision:'Menunggu verifikasi Asisten Laboratorium',
+        st:'Proses',
+        progress:'Laporan diterima • Menunggu inspeksi fisik loket'
+      }
+      up('reports',prevReports=>[newReport,...(prevReports||[])])
+      if(addNotification){
+        addNotification({
+          target:'mahasiswa',
+          who:student.name,
+          title:`Laporan Kendala ${newReportId} Terkirim`,
+          message:`Laporan kendala untuk ${selectedAsset.name} telah masuk ke sistem Laboran untuk ditindaklanjuti.`,
+          type:'report',
+          link:'m-riwayat'
+        })
+        addNotification({
+          target:'laboran',
+          who:'Kelompok 2',
+          title:`Laporan Kendala Baru ${newReportId}`,
+          message:`${student.name} melaporkan kendala pada ${selectedAsset.name} (${form.severity}).`,
+          type:'report',
+          link:'laporan'
+        })
+      }
     }
 
     if(toast) toast(`Laporan kendala ${newReportId} berhasil dikirim ke antrean Laboran.`, 'ok', 'Laporan Terkirim')
@@ -121,6 +134,7 @@ export default function MhsRiwayatKendala({store:{s,up,addNotification,toast},go
     setReportModal(false)
     setForm({
       toolCode:s.assets?.[0]?.code||'ELK-ESP-015',
+      idDetailKembali:'',
       issueType:'Kerusakan Komponen / Retak Fisik',
       severity:'Sedang',
       description:''
@@ -143,7 +157,13 @@ export default function MhsRiwayatKendala({store:{s,up,addNotification,toast},go
         title="RIWAYAT & LAPORAN KENDALA"
         sub="Lihat arsip pengembalian alat tuntas, transparansi denda keterlambatan/kerusakan, dan sampaikan kendala teknis saat kegiatan praktikum ke Laboran."
         action={
-          <Btn onClick={()=>setReportModal(true)}>
+          <Btn onClick={()=>{
+            const hasCode=(s.assets||[]).some(a=>a.code===form.toolCode)
+            if(!hasCode && s.assets?.[0]?.code){
+              setForm(prev=>({...prev,toolCode:s.assets[0].code}))
+            }
+            setReportModal(true)
+          }}>
             <Wrench size={15}/> Laporkan Kendala Alat
           </Btn>
         }
@@ -401,6 +421,16 @@ export default function MhsRiwayatKendala({store:{s,up,addNotification,toast},go
           title="Laporkan Kendala atau Kerusakan Alat"
           onClose={()=>setReportModal(false)}
           maxWidth="max-w-lg"
+          footer={
+            <div className="flex gap-3">
+              <Btn v="ghost" className="flex-1 min-h-[44px]" onClick={()=>setReportModal(false)}>
+                Batal
+              </Btn>
+              <Btn className="flex-1 min-h-[44px]" onClick={handleCreateReport}>
+                Kirim Laporan
+              </Btn>
+            </div>
+          }
         >
           <div className="space-y-4">
             <p className="text-xs text-plum-600 leading-relaxed font-medium">
@@ -422,6 +452,25 @@ export default function MhsRiwayatKendala({store:{s,up,addNotification,toast},go
                 ))}
               </select>
             </label>
+
+            {/* Optional Return Detail Reference (id_detail_kembali nullable) */}
+            {(s.returnDetails||[]).length>0&&(
+              <label className="block text-xs font-bold text-plum-700">
+                Referensi Pengembalian Terkait (Opsional)
+                <select
+                  value={form.idDetailKembali}
+                  onChange={e=>setForm({...form,idDetailKembali:e.target.value})}
+                  className="mt-1 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 min-h-[44px] text-sm font-medium outline-none text-plum-900 focus:border-plum-600 transition"
+                >
+                  <option value="">Tanpa Referensi Pengembalian (Kendala Langsung)</option>
+                  {(s.returnDetails||[]).map(dk=>(
+                    <option key={dk.id_detail_kembali} value={dk.id_detail_kembali}>
+                      #DET-{dk.id_detail_kembali} • {dk.kode_aset} ({dk.nama_barang})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
 
             {/* Issue Type & Severity */}
             <div className="grid sm:grid-cols-2 gap-3">
@@ -475,15 +524,6 @@ export default function MhsRiwayatKendala({store:{s,up,addNotification,toast},go
 
             <div className="p-3 rounded-xl bg-canvas border border-line/60 text-xs text-plum-700">
               Laporan Anda akan otomatis tercatat ke antrean dashboard Laboran pada halaman <b>Laporan Kerusakan & Kehilangan</b>.
-            </div>
-
-            <div className="flex gap-3 pt-2">
-              <Btn v="ghost" className="flex-1" onClick={()=>setReportModal(false)}>
-                Batal
-              </Btn>
-              <Btn className="flex-1" onClick={handleCreateReport}>
-                Kirim Laporan
-              </Btn>
             </div>
           </div>
         </Modal>

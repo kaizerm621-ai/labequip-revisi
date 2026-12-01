@@ -180,6 +180,8 @@ export default function App() {
               <img
                 src="/img/logo-labequip.png"
                 alt="LabEquip — Lab Management MVP"
+                loading="lazy"
+                decoding="async"
                 className="max-w-full w-auto h-11 object-contain"
               />
             </div>
@@ -248,7 +250,7 @@ export default function App() {
           ─ flex-1 + min-w-0 mencegah overflow horizontal
           ─ overflow-y-auto membuat konten utama scroll mandiri
           ─ h-screen pada desktop agar batas tinggi jelas          */}
-      <main className="flex-1 min-w-0 overflow-y-auto lg:h-screen p-4 sm:p-5 lg:p-6">
+      <main className="flex-1 min-w-0 overflow-y-auto overscroll-contain lg:h-screen p-4 sm:p-5 lg:p-6">
         {/* TOP BAR / HEADER */}
         <div className="flex items-center justify-between gap-3 mb-5 relative">
           <div className="flex items-center gap-3">
@@ -277,10 +279,10 @@ export default function App() {
               </div>
               <div className="min-w-0 text-left hidden sm:block">
                 <p className="font-extrabold text-xs text-plum-900 truncate leading-tight max-w-[130px] lg:max-w-[180px]">
-                  {isMhs ? student.name : 'Kelompok 2'}
+                  {isMhs ? student.name : (auth?.name || 'Kelompok 2')}
                 </p>
                 <p className="text-xs font-semibold text-plum-500 truncate leading-tight mt-0.5">
-                  {isMhs ? `NIM ${student.nim} • Mhs` : 'Laboran PTI'}
+                  {isMhs ? `NIM ${student.nim} • Mhs` : (auth?.id_peran === 3 ? 'Kepala Lab PTI' : auth?.id_peran === 4 ? 'Admin Lab PTI' : 'Laboran PTI')}
                 </p>
               </div>
             </div>
@@ -306,7 +308,7 @@ export default function App() {
 
             {/* INTERACTIVE NOTIFICATIONS POPOVER */}
             {showNotifs && (
-              <div className="absolute right-0 top-12 z-50 w-80 sm:w-96 bg-white rounded-2xl border border-line/80 shadow-2xl p-4 animate-in fade-in zoom-in-95 duration-150">
+              <div className="absolute right-0 top-12 z-50 w-80 sm:w-96 max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-line/80 shadow-2xl p-4 animate-in fade-in zoom-in-95 duration-150">
                 <div className="flex items-center justify-between pb-3 mb-3 border-b border-line/60">
                   <div className="flex items-center gap-2">
                     <span className="font-extrabold text-sm text-plum-900">Notifikasi</span>
@@ -326,7 +328,7 @@ export default function App() {
                   )}
                 </div>
 
-                <div className="max-h-80 overflow-y-auto space-y-2.5 pr-1">
+                <div className="max-h-80 overflow-y-auto overscroll-contain space-y-2.5 pr-1">
                   {notifications.length === 0 ? (
                     <div className="text-center py-8 px-4 space-y-1">
                       <p className="text-xs font-bold text-plum-700">Tidak ada notifikasi saat ini</p>

@@ -35,7 +35,7 @@ const CREDS={
 }
 
 export default function Login({store,onSuccess}){
-  const {s,login,toast}=store||{}
+  const {authenticate,login,s,toast}=store||{}
 
   useEffect(()=>{
     window.scrollTo(0,0)
@@ -54,7 +54,7 @@ export default function Login({store,onSuccess}){
     return null
   }
 
-  const handleLogin=(e)=>{
+  const handleLogin=async(e)=>{
     if(e) e.preventDefault()
     const newErrors={}
     if(!identifier.trim()) newErrors.identifier='Mohon masukkan NIM atau Email akun Anda.'
@@ -69,7 +69,25 @@ export default function Login({store,onSuccess}){
     setErrors({})
     setLoading(true)
 
-    setTimeout(()=>{
+    try{
+      if(authenticate){
+        const res=await authenticate(identifier,password)
+        setLoading(false)
+        if(!res?.ok){
+          setErrors({form:res?.message||'NIM / Email atau Kata Sandi tidak sesuai. Periksa kembali akun Anda.'})
+          if(toast) toast('NIM / Email atau Kata Sandi tidak sesuai.','bad','Login Gagal')
+          return
+        }
+        if(res.role==='mahasiswa'){
+          if(toast) toast(`Selamat datang, ${res.auth?.name||'Mahasiswa'}!`,'ok','Login Berhasil')
+          if(onSuccess) onSuccess('mahasiswa')
+        }else{
+          if(toast) toast('Selamat datang, Laboran! Anda masuk ke Portal Manajemen Lab.','ok','Login Berhasil')
+          if(onSuccess) onSuccess('laboran')
+        }
+        return
+      }
+
       setLoading(false)
       const role=detectRole(identifier,password)
       if(!role){
@@ -87,7 +105,10 @@ export default function Login({store,onSuccess}){
         if(toast) toast('Selamat datang, Laboran! Anda masuk ke Portal Manajemen Lab.','ok','Login Berhasil')
         if(onSuccess) onSuccess('laboran')
       }
-    },220)
+    }catch{
+      setLoading(false)
+      setErrors({form:'Terjadi kendala saat memproses login. Silakan coba kembali.'})
+    }
   }
 
   const features=[

@@ -1,4 +1,5 @@
 import {useState,useEffect} from 'react'
+import {createPortal} from 'react-dom'
 import {
   X,Search,ChevronRight,Package,CheckCircle2,AlertTriangle,
   AlertCircle,Info,Boxes,RotateCcw,Activity,Cpu,Network,Monitor
@@ -108,48 +109,93 @@ export const Pager=({text})=>(
   </div>
 )
 
-export function Modal({title,onClose,children,maxWidth='max-w-md'}){
+function useScrollLock(locked){
+  useEffect(()=>{
+    if(!locked) return
+    const count=Number(document.body.dataset.modalLockCount||0)+1
+    document.body.dataset.modalLockCount=String(count)
+    document.documentElement.style.overflow='hidden'
+    document.body.classList.add('modal-open')
+    return()=>{
+      const next=Math.max(0,Number(document.body.dataset.modalLockCount||1)-1)
+      document.body.dataset.modalLockCount=String(next)
+      if(next===0){
+        document.documentElement.style.overflow=''
+        document.body.classList.remove('modal-open')
+      }
+    }
+  },[locked])
+}
+
+export function Modal({title,onClose,footer,children,maxWidth='max-w-md'}){
+  useScrollLock(true)
+
   useEffect(()=>{
     const handler=(e)=>{ if(e.key==='Escape') onClose() }
     document.addEventListener('keydown',handler)
     return ()=>document.removeEventListener('keydown',handler)
   },[onClose])
 
-  return(
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 backdrop-blur-sm p-4 overflow-y-auto transition-opacity duration-180" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        onClick={e=>e.stopPropagation()}
-        className={cx('w-full bg-canvas rounded-card p-6 shadow-2xl border border-line/80 my-8 transition-all duration-180 ease-out transform',maxWidth)}
-      >
-        <div className="flex justify-between items-center mb-5 pb-3 border-b border-line/60">
-          {/* h3 judul modal: 15px/700 */}
-          <h3 className="text-[0.9375rem] font-bold text-plum-900 leading-[1.4]">{title}</h3>
-          <button onClick={onClose} aria-label="Tutup" className="p-1.5 rounded-full text-plum-400 hover:text-plum-900 hover:bg-input transition-colors duration-150 cursor-pointer">
-            <X size={18}/>
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
-  )
-}
-
-export function Drawer({isOpen,onClose,title,subtitle,badge,footer,children}){
-  if(!isOpen) return null
-  return(
+  const content=(
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[2px] transition-opacity duration-200"
+      className="modal-overlay !mt-0 m-0 bg-black/50 backdrop-blur-sm transition-opacity duration-180"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         onClick={e=>e.stopPropagation()}
-        className="w-full max-w-lg h-screen h-dvh bg-canvas shadow-2xl flex flex-col border-l border-line transition-transform duration-200 ease-out"
+        className={cx(
+          'modal-card w-full bg-canvas rounded-card shadow-2xl border border-line/80 transition-all duration-180 ease-out transform',
+          maxWidth
+        )}
       >
-        <div className="shrink-0 flex items-start justify-between gap-4 px-6 py-5 border-b border-line/70 bg-white">
+        <div className="shrink-0 flex justify-between items-center gap-3 px-5 sm:px-6 pt-5 pb-3.5 border-b border-line/60 bg-canvas">
+          {/* h3 judul modal: 15px/700 */}
+          <h3 className="text-[0.9375rem] font-bold text-plum-900 leading-[1.4] min-w-0 break-words">{title}</h3>
+          <button onClick={onClose} aria-label="Tutup" className="shrink-0 p-1.5 rounded-full text-plum-400 hover:text-plum-900 hover:bg-input transition-colors duration-150 cursor-pointer">
+            <X size={18}/>
+          </button>
+        </div>
+        <div className="modal-body px-5 sm:px-6 py-4 sm:py-5">
+          {children}
+        </div>
+        {footer&&(
+          <div className="shrink-0 px-5 sm:px-6 py-3.5 sm:py-4 border-t border-line/60 bg-canvas">
+            {footer}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+
+  return typeof document!=='undefined' ? createPortal(content, document.body) : content
+}
+
+export function Drawer({isOpen,onClose,title,subtitle,badge,footer,children}){
+  useScrollLock(Boolean(isOpen))
+
+  useEffect(()=>{
+    if(!isOpen) return
+    const handler=(e)=>{ if(e.key==='Escape') onClose() }
+    document.addEventListener('keydown',handler)
+    return ()=>document.removeEventListener('keydown',handler)
+  },[isOpen,onClose])
+
+  if(!isOpen) return null
+
+  const content=(
+    <div
+      className="fixed inset-0 !mt-0 m-0 z-[1000] flex justify-end bg-black/40 backdrop-blur-[2px] overflow-hidden overscroll-contain transition-opacity duration-200"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        onClick={e=>e.stopPropagation()}
+        className="w-full max-w-lg h-full bg-canvas shadow-2xl flex flex-col border-l border-line overflow-hidden transition-transform duration-200 ease-out"
+      >
+        <div className="shrink-0 flex items-start justify-between gap-4 px-5 sm:px-6 py-4 sm:py-5 border-b border-line/70 bg-white">
           <div className="min-w-0 flex-1">
             <h2 className="text-[1.0625rem] font-bold text-plum-900 leading-[1.35] break-words">
               {title}
@@ -174,17 +220,19 @@ export function Drawer({isOpen,onClose,title,subtitle,badge,footer,children}){
             <X size={18}/>
           </button>
         </div>
-        <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-5">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-5">
           {children}
         </div>
         {footer&&(
-          <div className="shrink-0 px-6 py-4 border-t border-line/70 bg-white">
+          <div className="shrink-0 px-5 sm:px-6 py-3.5 sm:py-4 border-t border-line/70 bg-white">
             {footer}
           </div>
         )}
       </div>
     </div>
   )
+
+  return typeof document!=='undefined' ? createPortal(content, document.body) : content
 }
 
 export function SafeImage({src,alt='',className='',code='',cat=''}){
@@ -250,10 +298,11 @@ export function getDeadlineInfo(dueDateStr, finePerDay=5000){
   const target = parseDateString(dueDateStr)
   if(!target) return { text: dueDateStr || 'Sesuai SOP', shortText: 'SOP', tone: 'info', days: 0, isOverdue: false, fineEstimate: 0 }
   
-  // Reference date: Nov 27, 2026 (Hari kerja aktif operasional loket)
-  const now = new Date(2026, 10, 27)
+  const hasSupabase = Boolean(import.meta.env.VITE_SUPABASE_URL?.trim() && import.meta.env.VITE_SUPABASE_ANON_KEY?.trim())
+  const now = hasSupabase ? new Date() : new Date(2026, 10, 27)
   const targetMidnight = new Date(target.getFullYear(), target.getMonth(), target.getDate())
-  const diffTime = targetMidnight - now
+  const nowMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const diffTime = targetMidnight - nowMidnight
   const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24))
 
   if(diffDays < 0){

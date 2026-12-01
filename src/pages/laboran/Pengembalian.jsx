@@ -1,6 +1,7 @@
-import {useState} from 'react'
+import {useMemo,useState} from 'react'
 import {ScanLine,CheckCircle,AlertTriangle,Clock,DollarSign} from 'lucide-react'
 import {Btn,Badge,SearchBox,Tabs,PageHead,Pager,Modal,Field,EmptyState,DeadlineBadge} from '../../components/ui.jsx'
+import {QrScannerBox,findReturnByQrPayload} from '../../components/QrTools.jsx'
 import Table,{Td,Who} from '../../components/Table.jsx'
 
 const rp=n=>'Rp '+Number(n||0).toLocaleString('id-ID')
@@ -17,12 +18,13 @@ const T={
   Menunggu:['warn','Menunggu Loket']
 }
 
-export default function Pengembalian({store:{s,up,toast}}){
+export default function Pengembalian({store:{s,up,toast,completeReturn}}){
   const [q,setQ]=useState('')
   const [tab,setTab]=useState('all')
   const [activeModal,setActiveModal]=useState(null)
   const [days,setDays]=useState(0)
   const [lost,setLost]=useState(0)
+  const [kondisiMasuk,setKondisiMasuk]=useState('baik')
   const [condNotes,setCondNotes]=useState('Kondisi fisik baik dan lengkap')
   const [scanModal,setScanModal]=useState(false)
 
@@ -36,43 +38,67 @@ export default function Pengembalian({store:{s,up,toast}}){
     const initialDays=Number(ret.fine)>0 ? Math.round(Number(ret.fine)/fineLate) : 0
     setDays(initialDays)
     setLost(0)
+    setKondisiMasuk('baik')
     setCondNotes(ret.cond||'Kondisi fisik baik dan lengkap')
   }
 
-  const handleFinish=()=>{
+  const handleFinish=async()=>{
     if(!activeModal) return
-    const isLate=totalFine>0||days>0
-    const finalCond=lost>0 ? `${lost} Unit Aksesori Rusak/Hilang` : condNotes.trim()||'Kondisi fisik baik'
+    if(completeReturn){
+      const res=await completeReturn({
+        activeModal,
+        days,
+        lost,
+        condNotes,
+        kondisiMasuk: lost>0 ? 'hilang' : kondisiMasuk
+      })
+      if(!res?.ok) return
+    }else{
+      const isLate=totalFine>0||days>0
+      const finalCond=lost>0 ? `${lost} Unit Aksesori Rusak/Hilang` : condNotes.trim()||'Kondisi fisik baik'
 
-    up('returns',a=>(a||[]).map(r=>r.id===activeModal.id?{
-      ...r,
-      st:'Selesai',
-      isLate:isLate,
-      fine:totalFine,
-      cond:finalCond,
-      back:`Kembali ${new Date().toLocaleDateString('id-ID')} (Diverifikasi)`
-    }:r))
+      up('returns',a=>(a||[]).map(r=>r.id===activeModal.id?{
+        ...r,
+        st:'Selesai',
+        isLate:isLate,
+        fine:totalFine,
+        cond:finalCond,
+        back:`Kembali ${new Date().toLocaleDateString('id-ID')} (Diverifikasi)`
+      }:r))
 
-    // T01 / B04: Hubungkan peminjaman terkait saat pengembalian selesai
-    if(activeModal.loanId){
-      up('loans',loans=>(loans||[]).map(l=>l.id===activeModal.loanId?{
-        ...l,
-        st:'Kembali',
-        returnId:activeModal.id,
-        note:`Alat telah dikembalikan (${new Date().toLocaleDateString('id-ID')}) • Berita Acara ${activeModal.id}`
-      }:l))
+      // T01 / B04: Hubungkan peminjaman terkait saat pengembalian selesai
+      if(activeModal.loanId){
+        up('loans',loans=>(loans||[]).map(l=>l.id===activeModal.loanId?{
+          ...l,
+          st:'Kembali',
+          returnId:activeModal.id,
+          note:`Alat telah dikembalikan (${new Date().toLocaleDateString('id-ID')}) • Berita Acara ${activeModal.id}`
+        }:l))
+      }
     }
 
     if(toast) toast(`Pengembalian ${activeModal.id} (${activeModal.tool}) selesai diverifikasi. ${totalFine>0?`Denda: ${rp(totalFine)}`:''}`, 'ok', 'Pengembalian Selesai')
     setActiveModal(null)
     setDays(0)
     setLost(0)
+    setKondisiMasuk('baik')
   }
 
   const handleQuickScanSimulate=(ret)=>{
     setScanModal(false)
     openProcessModal(ret)
     if(toast) toast(`QR Aset ${ret.code} terbaca. Membuka form verifikasi pengembalian.`, 'info', 'QR Terdeteksi')
+  }
+
+  const handleRealScan=(decodedText)=>{
+    const matched=findReturnByQrPayload(s.returns||[],decodedText)
+    if(!matched){
+      if(toast) toast(`Kode QR "${decodedText}" tidak cocok dengan transaksi pengembalian.`, 'bad', 'QR Tidak Ditemukan')
+      return
+    }
+    setScanModal(false)
+    openProcessModal(matched)
+    if(toast) toast(`QR ${matched.code} (${matched.tool}) terbaca. Membuka verifikasi pengembalian.`, 'ok', 'QR Terdeteksi')
   }
 
   const isTodayReturn=(r)=>{
@@ -87,14 +113,14 @@ export default function Pengembalian({store:{s,up,toast}}){
     return (s.returns||[]).filter(r=>r.st===k).length
   }
 
-  const list=(s.returns||[]).filter(r=>{
+  const list=useMemo(()=>(s.returns||[]).filter(r=>{
     const matchTab=tab==='all'
       || (tab==='Menunggu' ? isTodayReturn(r)
       : tab==='Terlambat' ? (r.st==='Terlambat'||Number(r.fine)>0)
       : r.st===tab)
     const matchQ=(r.who+r.id+r.code+r.tool+(r.cond||'')).toLowerCase().includes(q.toLowerCase())
     return matchTab&&matchQ
-  })
+  }),[s.returns,tab,q])
 
   return(
     <>
@@ -260,6 +286,18 @@ export default function Pengembalian({store:{s,up,toast}}){
           title={isFinished ? `Berita Acara Pengembalian: ${activeModal.id}` : `Pemeriksaan Fisik Pengembalian: ${activeModal.id}`}
           onClose={()=>setActiveModal(null)}
           maxWidth="max-w-md"
+          footer={
+            <div className="flex gap-3">
+              <Btn v="ghost" className="flex-1 min-h-[44px]" onClick={()=>setActiveModal(null)}>
+                {isFinished ? 'Tutup Berita Acara' : 'Batal'}
+              </Btn>
+              {!isFinished && (
+                <Btn className="flex-1 min-h-[44px]" onClick={handleFinish}>
+                  Selesaikan Pengembalian
+                </Btn>
+              )}
+            </div>
+          }
         >
           <div className="space-y-4">
             <div className="p-3.5 rounded-xl bg-panel border border-line/60 text-xs">
@@ -297,6 +335,21 @@ export default function Pengembalian({store:{s,up,toast}}){
             </div>
 
             <label className="block text-xs font-bold text-plum-700">
+              Kondisi Fisik Masuk
+              <select
+                value={kondisiMasuk}
+                onChange={e=>setKondisiMasuk(e.target.value)}
+                disabled={isFinished}
+                className={`mt-1 w-full rounded-xl border border-line px-3.5 py-2.5 min-h-[44px] text-sm font-medium outline-none text-plum-900 focus:border-plum-600 transition ${isFinished?'bg-panel opacity-70 cursor-not-allowed':'bg-white'}`}
+              >
+                <option value="baik">Baik (Lengkap & Normal)</option>
+                <option value="rusak_ringan">Rusak Ringan (Cacat Kosmetik / Kabel)</option>
+                <option value="rusak_berat">Rusak Berat (Perlu Servis / Perbaikan)</option>
+                <option value="hilang">Hilang</option>
+              </select>
+            </label>
+
+            <label className="block text-xs font-bold text-plum-700">
               Catatan Pemeriksaan Fisik &amp; QC
               <input
                 type="text"
@@ -321,17 +374,6 @@ export default function Pengembalian({store:{s,up,toast}}){
                 {rp(totalFine)}
               </span>
             </div>
-
-            <div className="flex gap-3 pt-2">
-              <Btn v="ghost" className="flex-1" onClick={()=>setActiveModal(null)}>
-                {isFinished ? 'Tutup Berita Acara' : 'Batal'}
-              </Btn>
-              {!isFinished && (
-                <Btn className="flex-1" onClick={handleFinish}>
-                  Selesaikan Pengembalian
-                </Btn>
-              )}
-            </div>
           </div>
         </Modal>
         )
@@ -343,51 +385,38 @@ export default function Pengembalian({store:{s,up,toast}}){
           title="Scan QR Pengembalian Alat"
           onClose={()=>setScanModal(false)}
           maxWidth="max-w-md"
-        >
-          <div className="space-y-4 text-center">
-            {/* Viewfinder simulation */}
-            <div className="w-full aspect-square max-w-[280px] mx-auto rounded-3xl bg-plum-950 p-6 flex flex-col items-center justify-between relative overflow-hidden shadow-inner">
-              <div className="w-full flex justify-between items-center text-xs text-white/60 font-mono">
-                <span>LABEQUIP SCANNER</span>
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"/>
-              </div>
-
-              <div className="w-44 h-44 border-2 border-emerald-400/80 rounded-2xl grid place-items-center relative">
-                <div className="absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 border-white"/>
-                <div className="absolute top-0 right-0 w-4 h-4 border-t-2 border-r-2 border-white"/>
-                <div className="absolute bottom-0 left-0 w-4 h-4 border-b-2 border-l-2 border-white"/>
-                <div className="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-white"/>
-                <div className="w-full h-0.5 bg-emerald-400 shadow-[0_0_12px_#34d399] animate-pulse"/>
-              </div>
-
-              <p className="text-xs text-white/80 font-medium">
-                Arahkan barcode atau tiket QR mahasiswa ke layar
-              </p>
-            </div>
-
-            <p className="text-xs text-plum-600 font-medium">
-              Simulasi cepat: pilih transaksi pengembalian di bawah untuk menguji verifikasi QR otomatis.
-            </p>
-
-            <div className="space-y-2 text-left max-h-48 overflow-y-auto pt-1">
-              {(s.returns||[]).filter(r=>r.st!=='Selesai').slice(0,3).map(item=>(
-                <button
-                  key={item.id}
-                  onClick={()=>handleQuickScanSimulate(item)}
-                  className="w-full p-3 rounded-xl bg-panel border border-line/70 hover:border-plum-400 flex items-center justify-between text-xs transition cursor-pointer min-h-[44px]"
-                >
-                  <div>
-                    <p className="font-extrabold text-plum-900">{item.tool}</p>
-                    <p className="text-xs text-plum-500 font-mono">{item.id} • {item.who}</p>
-                  </div>
-                  <Badge t="warn">Simulasi Scan</Badge>
-                </button>
-              ))}
-            </div>
-
-            <Btn v="ghost" className="w-full" onClick={()=>setScanModal(false)}>
+          footer={
+            <Btn v="ghost" className="w-full min-h-[44px]" onClick={()=>setScanModal(false)}>
               Tutup Scanner
             </Btn>
+          }
+        >
+          <div className="space-y-4 text-center">
+            <QrScannerBox
+              onScan={handleRealScan}
+              onClose={()=>setScanModal(false)}
+              placeholder="PINJAM:1, #RET-..., atau PTI-OSC-001"
+              helperText="Pindai tiket QR peminjaman / label QR aset dengan kamera, atau masukkan kode manual."
+            />
+
+            {(s.returns||[]).filter(r=>r.st!=='Selesai').length>0&&(
+              <div className="space-y-2 text-left max-h-40 overflow-y-auto overscroll-contain pt-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-plum-500">Atau Pilih Cepat Antrean Aktif:</p>
+                {(s.returns||[]).filter(r=>r.st!=='Selesai').slice(0,3).map(item=>(
+                  <button
+                    key={item.id}
+                    onClick={()=>handleQuickScanSimulate(item)}
+                    className="w-full p-3 rounded-xl bg-panel border border-line/70 hover:border-plum-400 flex items-center justify-between text-xs transition cursor-pointer min-h-[44px]"
+                  >
+                    <div>
+                      <p className="font-extrabold text-plum-900">{item.tool}</p>
+                      <p className="text-xs text-plum-500 font-mono">{item.code} • {item.who}</p>
+                    </div>
+                    <Badge t="warn">Proses</Badge>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </Modal>
       )}

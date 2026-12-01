@@ -1,9 +1,10 @@
-import {useState} from 'react'
+import {useMemo,useState} from 'react'
 import {
   QrCode,ChevronDown,ChevronUp,Calendar,Clock,MapPin,Info,CheckCircle2,
   Boxes,Trash2,Wrench,Copy,Check
 } from 'lucide-react'
 import {Badge,Btn,SearchBox,Tabs,PageHead,Pager,Modal,ToolThumbnail,EmptyState,DeadlineBadge} from '../../components/ui.jsx'
+import {QrCodeBox} from '../../components/QrTools.jsx'
 
 const tabs=[
   ['all','Semua'],
@@ -30,7 +31,7 @@ const labelMap={
   Ditolak:'Ditolak Laboran'
 }
 
-export default function MhsPeminjaman({store:{s,up,addNotification,toast},go}){
+export default function MhsPeminjaman({store:{s,up,addNotification,toast,cancelLoan:cancelLoanStore},go}){
   const [q,setQ]=useState('')
   const [tab,setTab]=useState('all')
   const [expandedId,setExpandedId]=useState(null) // Non-modal inline expandable
@@ -38,22 +39,23 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast},go}){
   const [copied,setCopied]=useState(false)
 
   const student=s.auth?.name
-    ? {name:s.auth.name,nim:s.auth.nim||s.student?.nim||'H0724517',prodi:s.auth.prodi||s.student?.prodi||'Pendidikan Teknologi Informasi'}
-    : (s.student||{name:'Agussalim',nim:'H0724517',prodi:'Pendidikan Teknologi Informasi'})
+    ? {id_pengguna:s.auth.id_pengguna,name:s.auth.name,nim:s.auth.nim||s.student?.nim||'H0724517',prodi:s.auth.prodi||s.student?.prodi||'Pendidikan Teknologi Informasi'}
+    : (s.student||{id_pengguna:1,name:'Agussalim',nim:'H0724517',prodi:'Pendidikan Teknologi Informasi'})
 
   // Filter personal loans for student
-  const myLoans=(s.loans||[]).filter(l=>
+  const myLoans=useMemo(()=>(s.loans||[]).filter(l=>
+    (student.id_pengguna && l.id_peminjam===student.id_pengguna)||
     l.who?.toLowerCase().includes(student.name.toLowerCase())||
     l.meta?.includes(student.nim)||
     l.who===student.name
-  )
+  ),[s.loans,student.id_pengguna,student.name,student.nim])
 
   // Filter by tab and search query
-  const filteredList=myLoans.filter(l=>{
+  const filteredList=useMemo(()=>myLoans.filter(l=>{
     const matchTab=tab==='all'||l.st===tab
     const matchQ=(l.tool+l.code+(l.purpose||'')+(l.note||'')+l.st+String(l.id)).toLowerCase().includes(q.toLowerCase())
     return matchTab&&matchQ
-  })
+  }),[myLoans,tab,q])
 
   const toggleExpand=(id)=>{
     setExpandedId(prev=>(prev===id?null:id))
@@ -72,33 +74,34 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast},go}){
   }
 
   // Cancel Loan Action (only for 'Menunggu')
-  const cancelLoan=(loan)=>{
+  const cancelLoan=async(loan)=>{
     if(confirm(`Batalkan pengajuan peminjaman untuk "${loan.tool}" (${loan.qty} unit)?`)){
-      // Remove from loans
-      up('loans',allLoans=>(allLoans||[]).filter(item=>item.id!==loan.id))
-
-      // Restore stock in assets if applicable
-      up('assets',allAssets=>(allAssets||[]).map(item=>{
-        if(item.code===loan.code){
-          const restoredStock=item.stock + (loan.qty||1)
-          return {
-            ...item,
-            stock:restoredStock,
-            st:restoredStock>3?'Tersedia':restoredStock>0?'Terbatas':'Dipinjam'
+      if(cancelLoanStore){
+        const res=await cancelLoanStore(loan,student)
+        if(!res?.ok) return
+      }else{
+        up('loans',allLoans=>(allLoans||[]).filter(item=>item.id!==loan.id))
+        up('assets',allAssets=>(allAssets||[]).map(item=>{
+          if(item.code===loan.code){
+            const restoredStock=item.stock + (loan.qty||1)
+            return {
+              ...item,
+              stock:restoredStock,
+              st:restoredStock>3?'Tersedia':restoredStock>0?'Terbatas':'Dipinjam'
+            }
           }
+          return item
+        }))
+        if(addNotification){
+          addNotification({
+            target:'mahasiswa',
+            who:student.name,
+            title:'Pengajuan Dibatalkan',
+            message:`Pengajuan peminjaman ${loan.tool} telah berhasil dibatalkan oleh Anda.`,
+            type:'reminder',
+            link:'m-peminjaman'
+          })
         }
-        return item
-      }))
-
-      if(addNotification){
-        addNotification({
-          target:'mahasiswa',
-          who:student.name,
-          title:'Pengajuan Dibatalkan',
-          message:`Pengajuan peminjaman ${loan.tool} telah berhasil dibatalkan oleh Anda.`,
-          type:'reminder',
-          link:'m-peminjaman'
-        })
       }
 
       if(toast) toast(`Pengajuan ${loan.tool} berhasil dibatalkan.`, 'info', 'Dibatalkan')
@@ -136,7 +139,7 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast},go}){
       <div className="space-y-4">
         {filteredList.map(loan=>{
           const isExpanded=expandedId===loan.id
-          const asset=(s.assets||[]).find(a=>a.code===loan.code)
+          const asset=(s.assets||[]).find(a=>a.code===loan.code||(a.unitCodes&&a.unitCodes.includes(loan.code)))
           const canShowQr=loan.st==='Siap Ambil'||loan.st==='Dipinjam'
           const canCancel=loan.st==='Menunggu'
           const isBorrowed=loan.st==='Dipinjam'
@@ -341,6 +344,11 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast},go}){
           title="Tiket Digital Serah-Terima QR"
           onClose={()=>setQrTicket(null)}
           maxWidth="max-w-md"
+          footer={
+            <Btn className="w-full min-h-[44px] py-3" onClick={()=>setQrTicket(null)}>
+              Tutup Tiket QR
+            </Btn>
+          }
         >
           <div className="space-y-4 text-center">
             {/* Ticket Card Style */}
@@ -353,40 +361,24 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast},go}){
                 <Badge t="ok">VALID PASS</Badge>
               </div>
 
-              {/* QR Code Container */}
-              <div className="w-44 h-44 mx-auto bg-canvas rounded-2xl border-2 border-plum-600/30 p-2.5 grid place-items-center">
-                <svg viewBox="0 0 160 160" className="w-full h-full text-plum-800">
-                  <rect width="160" height="160" fill="white" rx="6"/>
-                  <rect x="12" y="12" width="40" height="40" fill="#4a3e4e" rx="4"/>
-                  <rect x="20" y="20" width="24" height="24" fill="white"/>
-                  <rect x="26" y="26" width="12" height="12" fill="#4a3e4e"/>
-                  <rect x="108" y="12" width="40" height="40" fill="#4a3e4e" rx="4"/>
-                  <rect x="116" y="20" width="24" height="24" fill="white"/>
-                  <rect x="122" y="26" width="12" height="12" fill="#4a3e4e"/>
-                  <rect x="12" y="108" width="40" height="40" fill="#4a3e4e" rx="4"/>
-                  <rect x="20" y="116" width="24" height="24" fill="white"/>
-                  <rect x="26" y="122" width="12" height="12" fill="#4a3e4e"/>
-                  <rect x="64" y="24" width="8" height="20" fill="#4a3e4e"/>
-                  <rect x="80" y="16" width="16" height="8" fill="#4a3e4e"/>
-                  <rect x="72" y="60" width="16" height="16" fill="#4a3e4e"/>
-                  <rect x="24" y="64" width="16" height="8" fill="#4a3e4e"/>
-                  <rect x="112" y="64" width="24" height="8" fill="#4a3e4e"/>
-                  <rect x="60" y="96" width="28" height="8" fill="#4a3e4e"/>
-                  <rect x="100" y="96" width="12" height="20" fill="#4a3e4e"/>
-                  <rect x="124" y="116" width="16" height="16" fill="#4a3e4e"/>
-                  <rect x="68" y="124" width="20" height="12" fill="#4a3e4e"/>
-                </svg>
+              {/* QR Code Real */}
+              <div className="w-44 h-44 mx-auto bg-canvas rounded-2xl border-2 border-plum-600/30 p-2 grid place-items-center">
+                <QrCodeBox
+                  value={`PINJAM:${qrTicket.id_peminjaman || qrTicket.id}`}
+                  size={146}
+                  fgColor="#4a3e4e"
+                />
               </div>
 
               {/* Booking Code with Copy */}
               <div className="mt-3">
                 <button
                   type="button"
-                  onClick={()=>handleCopyId(`#PINJAM-${String(qrTicket.id).slice(-4)}`)}
+                  onClick={()=>handleCopyId(`PINJAM:${qrTicket.id_peminjaman || qrTicket.id}`)}
                   className="inline-flex items-center gap-1.5 font-mono text-xs font-black text-plum-800 bg-panel px-3 py-1 rounded-full border border-line/60 hover:bg-input transition cursor-pointer"
                 >
                   {copied?<Check size={12} className="text-emerald-700"/>:<Copy size={12}/>}
-                  <span>#PINJAM-{String(qrTicket.id).slice(-4)} • {qrTicket.code}</span>
+                  <span>PINJAM:{qrTicket.id_peminjaman || qrTicket.id} • {qrTicket.code}</span>
                 </button>
               </div>
 
@@ -410,10 +402,6 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast},go}){
             <p className="text-xs text-plum-600 px-2 leading-relaxed">
               Tunjukkan kode QR ini ke layar petugas <b>Laboran</b> di loket laboratorium untuk validasi serah-terima fisik dan pengecekan kelengkapan alat.
             </p>
-
-            <Btn className="w-full py-3" onClick={()=>setQrTicket(null)}>
-              Tutup Tiket QR
-            </Btn>
           </div>
         </Modal>
       )}

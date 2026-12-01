@@ -1,6 +1,6 @@
 export default function Table({heads,children}){
   return(
-    <div className="bg-white rounded-card border border-line/70 shadow-soft overflow-x-auto">
+    <div className="bg-white rounded-card border border-line/70 shadow-soft overflow-x-auto overscroll-x-contain">
       <table className="w-full min-w-[760px] text-left text-xs sm:text-sm">
         <thead>
           <tr className="border-b border-line/60 bg-panel/30">

@@ -16,16 +16,17 @@ const T={
   Selesai:'ok'
 }
 
-export default function Laporan({store:{s,up,toast}}){
+export default function Laporan({store:{s,up,toast,createReport,updateReportProgress,resolveReport}}){
   const [q,setQ]=useState('')
   const [tab,setTab]=useState('all')
   const [createModal,setCreateModal]=useState(false)
   const [activeReport,setActiveReport]=useState(null)
-  const [form,setForm]=useState({tool:'',code:'',issue:'',severity:'Sedang'})
+  const [form,setForm]=useState({tool:'',code:'',issue:'',severity:'Sedang',idDetailKembali:''})
   const [progressNote,setProgressNote]=useState('')
+  const [decisionType,setDecisionType]=useState('perbaikan')
   const [errors,setErrors]=useState({})
 
-  const handleCreate=()=>{
+  const handleCreate=async()=>{
     const newErrors={}
     if(!form.tool.trim()) newErrors.tool='Nama peralatan wajib diisi.'
     if(!form.issue.trim()) newErrors.issue='Uraian kendala wajib diisi.'
@@ -37,44 +38,70 @@ export default function Laporan({store:{s,up,toast}}){
     }
 
     setErrors({})
-    const newId=`#LKP-2026-${String(15+(s.reports||[]).length).padStart(3,'0')}`
-    const newReport={
-      id:newId,
-      who:'Kelompok 2',
-      meta:'Laboran • Staff Lab',
-      tool:form.tool.trim(),
-      code:form.code.trim().toUpperCase()||'-',
-      issue:form.issue.trim(),
-      severity:form.severity,
-      date:new Date().toLocaleDateString('id-ID'),
-      decision:'Pemeriksaan & Tindak Lanjut Asisten Laboran',
-      st:'Proses',
-      progress:'Laporan tercatat • Dalam penanganan tim teknis'
+    let createdId=''
+    if(createReport){
+      const res=await createReport({
+        toolCode:form.code.trim().toUpperCase()||'-',
+        toolName:form.tool.trim(),
+        issueType:'Kendala Internal Laboran',
+        severity:form.severity,
+        description:form.issue.trim(),
+        idDetailKembali:form.idDetailKembali||null,
+        reporter:{name:'Kelompok 2',meta:'Laboran • Staff Lab'}
+      })
+      if(!res?.ok) return
+      createdId=res.id||''
+    }else{
+      const newId=`#LKP-2026-${String(15+(s.reports||[]).length).padStart(3,'0')}`
+      createdId=newId
+      const newReport={
+        id:newId,
+        who:'Kelompok 2',
+        meta:'Laboran • Staff Lab',
+        tool:form.tool.trim(),
+        code:form.code.trim().toUpperCase()||'-',
+        issue:form.issue.trim(),
+        severity:form.severity,
+        date:new Date().toLocaleDateString('id-ID'),
+        decision:'Pemeriksaan & Tindak Lanjut Asisten Laboran',
+        st:'Proses',
+        progress:'Laporan tercatat • Dalam penanganan tim teknis'
+      }
+      up('reports',a=>[newReport,...(a||[])])
     }
 
-    up('reports',a=>[newReport,...(a||[])])
-    if(toast) toast(`Laporan kendala ${newId} berhasil dibuat.`, 'ok', 'Laporan Dibuat')
+    if(toast) toast(`Laporan kendala ${createdId} berhasil dibuat.`, 'ok', 'Laporan Dibuat')
 
     setCreateModal(false)
-    setForm({tool:'',code:'',issue:'',severity:'Sedang'})
+    setForm({tool:'',code:'',issue:'',severity:'Sedang',idDetailKembali:''})
   }
 
-  const handleSaveProgress=()=>{
+  const handleSaveProgress=async()=>{
     if(!activeReport) return
     const note=progressNote.trim()||activeReport.progress
-    up('reports',a=>(a||[]).map(r=>r.id===activeReport.id?{...r,progress:note}:r))
+    if(updateReportProgress){
+      const res=await updateReportProgress(activeReport,note)
+      if(!res?.ok) return
+    }else{
+      up('reports',a=>(a||[]).map(r=>r.id===activeReport.id?{...r,progress:note}:r))
+    }
     if(toast) toast(`Pembaruan progres ${activeReport.id} berhasil disimpan.`, 'ok', 'Progres Disimpan')
     setActiveReport(null)
   }
 
-  const handleMarkResolved=()=>{
+  const handleMarkResolved=async()=>{
     if(!activeReport) return
-    up('reports',a=>(a||[]).map(r=>r.id===activeReport.id?{
-      ...r,
-      st:'Selesai',
-      progress:'Selesai & Kondisi Aset Dipulihkan',
-      decision:'Kasus dinyatakan selesai oleh Kepala Lab'
-    }:r))
+    if(resolveReport){
+      const res=await resolveReport(activeReport,decisionType,progressNote)
+      if(!res?.ok) return
+    }else{
+      up('reports',a=>(a||[]).map(r=>r.id===activeReport.id?{
+        ...r,
+        st:'Selesai',
+        progress:'Selesai & Kondisi Aset Dipulihkan',
+        decision:'Kasus dinyatakan selesai oleh Kepala Lab'
+      }:r))
+    }
     if(toast) toast(`Laporan ${activeReport.id} dinyatakan selesai.`, 'ok', 'Kasus Selesai')
     setActiveReport(null)
   }
@@ -236,6 +263,16 @@ export default function Laporan({store:{s,up,toast}}){
           title="Buat Laporan Kendala Alat Praktikum"
           onClose={()=>setCreateModal(false)}
           maxWidth="max-w-md"
+          footer={
+            <div className="flex gap-3">
+              <Btn v="ghost" className="flex-1 min-h-[44px]" onClick={()=>setCreateModal(false)}>
+                Batal
+              </Btn>
+              <Btn className="flex-1 min-h-[44px]" onClick={handleCreate}>
+                Kirim Laporan
+              </Btn>
+            </div>
+          }
         >
           <div className="space-y-4">
             <Field
@@ -271,6 +308,24 @@ export default function Laporan({store:{s,up,toast}}){
               </label>
             </div>
 
+            {(s.returnDetails||[]).length>0&&(
+              <label className="block text-xs font-bold text-plum-700">
+                Referensi Detail Pengembalian (Opsional)
+                <select
+                  value={form.idDetailKembali}
+                  onChange={e=>setForm({...form,idDetailKembali:e.target.value})}
+                  className="mt-1 w-full rounded-xl border border-line bg-white px-3.5 py-2 text-sm font-medium outline-none text-plum-900 focus:border-plum-600 transition"
+                >
+                  <option value="">Tanpa Referensi Pengembalian (Langsung)</option>
+                  {(s.returnDetails||[]).map(dk=>(
+                    <option key={dk.id_detail_kembali} value={dk.id_detail_kembali}>
+                      #DET-{dk.id_detail_kembali} • {dk.kode_aset} ({dk.nama_barang})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
             <label className="block text-xs font-bold text-plum-700">
               Kronologi & Uraian Kerusakan <span className="text-rose-500">*</span>
               <textarea
@@ -287,15 +342,6 @@ export default function Laporan({store:{s,up,toast}}){
                 <p className="text-xs font-semibold text-rose-600 mt-1 animate-shake">{errors.issue}</p>
               )}
             </label>
-
-            <div className="flex gap-3 pt-2">
-              <Btn v="ghost" className="flex-1" onClick={()=>setCreateModal(false)}>
-                Batal
-              </Btn>
-              <Btn className="flex-1" onClick={handleCreate}>
-                Kirim Laporan
-              </Btn>
-            </div>
           </div>
         </Modal>
       )}
@@ -306,6 +352,22 @@ export default function Laporan({store:{s,up,toast}}){
           title={`Pembaruan Kasus: ${activeReport.id}`}
           onClose={()=>setActiveReport(null)}
           maxWidth="max-w-md"
+          footer={
+            activeReport.st==='Selesai'?(
+              <Btn className="w-full min-h-[44px]" onClick={()=>setActiveReport(null)}>
+                Tutup Arsip
+              </Btn>
+            ):(
+              <div className="flex gap-2.5">
+                <Btn v="ghost" className="flex-1 min-h-[44px]" onClick={handleSaveProgress}>
+                  Simpan Progres
+                </Btn>
+                <Btn v="ok" className="flex-1 min-h-[44px]" onClick={handleMarkResolved}>
+                  Tandai Selesai
+                </Btn>
+              </div>
+            )
+          }
         >
           <div className="space-y-4">
             <div className="p-3.5 rounded-xl bg-panel border border-line/60 text-xs">
@@ -329,21 +391,20 @@ export default function Laporan({store:{s,up,toast}}){
                   onChange={e=>setProgressNote(e.target.value)}
                 />
 
-                <div className="flex gap-2.5 pt-2">
-                  <Btn v="ghost" className="flex-1" onClick={handleSaveProgress}>
-                    Simpan Progres
-                  </Btn>
-                  <Btn v="ok" className="flex-1" onClick={handleMarkResolved}>
-                    Tandai Selesai
-                  </Btn>
-                </div>
+                <label className="block text-xs font-bold text-plum-700">
+                  Keputusan Tindak Lanjut (Kepala Lab)
+                  <select
+                    value={decisionType}
+                    onChange={e=>setDecisionType(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 min-h-[44px] text-sm font-medium outline-none text-plum-900 focus:border-plum-600 transition"
+                  >
+                    <option value="perbaikan">Perbaikan Internal / Teknisi Ahli</option>
+                    <option value="penggantian">Penggantian Komponen / Ganti Rugi</option>
+                    <option value="penghapusan_aset">Penghapusan Aset</option>
+                    <option value="tanpa_tindakan">Tanpa Tindak Lanjut (Bebas Sanksi)</option>
+                  </select>
+                </label>
               </>
-            )}
-
-            {activeReport.st==='Selesai'&&(
-              <Btn className="w-full" onClick={()=>setActiveReport(null)}>
-                Tutup Arsip
-              </Btn>
             )}
           </div>
         </Modal>

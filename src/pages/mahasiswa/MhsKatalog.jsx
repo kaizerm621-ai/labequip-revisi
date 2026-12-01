@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useMemo,useState} from 'react'
 import {
   MapPin,CheckCircle,AlertTriangle,ArrowRight,Shield,
   Layers,Send,Check,Boxes,Filter,AlertCircle,Info,Calendar
@@ -16,7 +16,7 @@ const availabilityFilters=[
 
 const toneMap={Tersedia:'ok',Terbatas:'warn',Dipinjam:'bad',Perbaikan:'mute'}
 
-export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
+export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan:submitLoanStore},go}){
   const [q,setQ]=useState('')
   const [cat,setCat]=useState('Semua')
   const [availFilter,setAvailFilter]=useState('all')
@@ -25,16 +25,17 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
   const [formErrors,setFormErrors]=useState({})
 
   const student=s.auth?.name
-    ? {name:s.auth.name,nim:s.auth.nim||s.student?.nim||'H0724517',prodi:s.auth.prodi||s.student?.prodi||'Pendidikan Teknologi Informasi'}
-    : (s.student||{name:'Agussalim',nim:'H0724517',prodi:'Pendidikan Teknologi Informasi'})
+    ? {id_pengguna:s.auth.id_pengguna,name:s.auth.name,nim:s.auth.nim||s.student?.nim||'H0724517',prodi:s.auth.prodi||s.student?.prodi||'Pendidikan Teknologi Informasi'}
+    : (s.student||{id_pengguna:1,name:'Agussalim',nim:'H0724517',prodi:'Pendidikan Teknologi Informasi'})
 
   // Calculate student fine obligation from returns
   const myReturns=(s.returns||[]).filter(r=>
+    (student.id_pengguna && r.id_peminjam===student.id_pengguna)||
     r.who?.toLowerCase().includes(student.name.toLowerCase())||
     r.meta?.includes(student.nim)||
     r.who===student.name
   )
-  const totalFine=calculateStudentFine(s, student)
+  const totalFine=useMemo(()=>calculateStudentFine(s, student),[s,student])
 
   // Default dates
   const todayStr=new Date().toISOString().split('T')[0]
@@ -44,6 +45,7 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
     startDate:todayStr,
     endDate:defaultReturn,
     qty:1,
+    selectedBarangIds:[],
     purposeCategory:'Praktikum Terjadwal Modul',
     purpose:'',
     course:'Praktikum Sistem Tertanam',
@@ -51,9 +53,9 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
   })
 
   // Filter assets
-  const list=(s.assets||[]).filter(a=>{
+  const list=useMemo(()=>(s.assets||[]).filter(a=>{
     const matchCat=cat==='Semua'||a.cat===cat
-    const matchQuery=(a.name+a.code+a.cat+a.loc+(a.spec||'')).toLowerCase().includes(q.toLowerCase())
+    const matchQuery=(a.name+a.code+(a.unitCodes||[]).join(' ')+a.cat+a.loc+(a.spec||'')).toLowerCase().includes(q.toLowerCase())
 
     let matchAvail=true
     if(availFilter==='available') matchAvail=a.st==='Tersedia'&&a.stock>0
@@ -61,14 +63,16 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
     else if(availFilter==='unavailable') matchAvail=a.st==='Dipinjam'||a.st==='Perbaikan'||a.stock===0
 
     return matchCat && matchQuery && matchAvail
-  })
+  }),[s.assets,cat,q,availFilter])
 
   const openDrawer=(asset)=>{
     setActiveAsset(asset)
     setFormErrors({})
+    const defaultIds=(asset.availableUnits||[]).slice(0,1).map(u=>u.id_barang)
     setForm(prev=>({
       ...prev,
       qty:1,
+      selectedBarangIds:defaultIds,
       purpose:'',
       notes:''
     }))
@@ -76,10 +80,40 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
 
   const openBorrowModal=()=>{
     setFormErrors({})
+    if(activeAsset){
+      const defaultIds=(activeAsset.availableUnits||[]).slice(0,1).map(u=>u.id_barang)
+      setForm(prev=>({...prev,qty:1,selectedBarangIds:defaultIds}))
+    }
     setBorrowModal(true)
   }
 
-  const submitLoan=()=>{
+  const handleQtyChange=(rawVal)=>{
+    const num=Math.max(1, parseInt(rawVal,10)||1)
+    const avail=activeAsset?.availableUnits||[]
+    const nextIds=avail.slice(0, Math.min(num, avail.length)).map(u=>u.id_barang)
+    setForm(prev=>({...prev,qty:rawVal,selectedBarangIds:nextIds}))
+    if(formErrors.qty) setFormErrors(prev=>({...prev,qty:''}))
+  }
+
+  const toggleUnitSelection=(idBarang)=>{
+    const qtyNum=Math.max(1, parseInt(form.qty,10)||1)
+    setForm(prev=>{
+      const current=prev.selectedBarangIds||[]
+      if(qtyNum===1){
+        return {...prev,selectedBarangIds:[idBarang]}
+      }
+      if(current.includes(idBarang)){
+        return {...prev,selectedBarangIds:current.filter(id=>id!==idBarang)}
+      }
+      if(current.length>=qtyNum){
+        return {...prev,selectedBarangIds:[...current.slice(1),idBarang]}
+      }
+      return {...prev,selectedBarangIds:[...current,idBarang]}
+    })
+    if(formErrors.units) setFormErrors(prev=>({...prev,units:''}))
+  }
+
+  const submitLoan=async()=>{
     if(!activeAsset) return
     const errors={}
 
@@ -88,6 +122,10 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
       errors.qty='Jumlah unit peminjaman minimal 1 unit.'
     }else if(qtyNum>activeAsset.stock){
       errors.qty=`Jumlah unit (${qtyNum}) melebihi stok yang tersedia (${activeAsset.stock} unit).`
+    }
+
+    if((activeAsset.availableUnits||[]).length>0 && form.selectedBarangIds.length!==qtyNum){
+      errors.units=`Pilih tepat ${qtyNum} unit fisik (${form.selectedBarangIds.length}/${qtyNum} dipilih).`
     }
 
     if(!form.startDate){
@@ -123,57 +161,65 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
     }
 
     setFormErrors({})
-    const newLoanId=Date.now()
     const fullPurpose=`[${form.purposeCategory}] ${form.course ? `(${form.course}) ` : ''}${form.purpose.trim()}`
 
-    const newLoan={
-      id:newLoanId,
-      who:student.name,
-      meta:`NIM: ${student.nim} • Mahasiswa`,
-      tool:activeAsset.name,
-      qty:qtyNum,
-      code:activeAsset.code,
-      date:`${form.startDate} • 08:30 WIB`,
-      dueDate:form.endDate,
-      st:'Menunggu',
-      purpose:fullPurpose,
-      note:form.notes.trim()||'Menunggu verifikasi laboran untuk jadwal serah-terima fisik'
-    }
-
-    // Save to store
-    up('loans',currentLoans=>[newLoan,...(currentLoans||[])])
-
-    // Update asset stock
-    up('assets',allAssets=>(allAssets||[]).map(item=>{
-      if(item.code===activeAsset.code){
-        const newStock=Math.max(0,item.stock - qtyNum)
-        return {
-          ...item,
-          stock:newStock,
-          st:newStock===0?'Dipinjam':newStock<=3?'Terbatas':'Tersedia'
-        }
-      }
-      return item
-    }))
-
-    // Add notification
-    if(addNotification){
-      addNotification({
-        target:'mahasiswa',
+    if(submitLoanStore){
+      const res=await submitLoanStore({
+        activeAsset,
+        selectedBarangIds:form.selectedBarangIds,
+        startDate:form.startDate,
+        endDate:form.endDate,
+        qtyNum,
+        fullPurpose,
+        notes:form.notes.trim(),
+        student
+      })
+      if(!res?.ok) return
+    }else{
+      const newLoanId=Date.now()
+      const newLoan={
+        id:newLoanId,
         who:student.name,
-        title:'Pengajuan Peminjaman Terkirim',
-        message:`Pengajuan peminjaman untuk ${activeAsset.name} (${qtyNum} Unit) telah tercatat dan sedang menunggu verifikasi Laboran.`,
-        type:'approved',
-        link:'m-peminjaman'
-      })
-      addNotification({
-        target:'laboran',
-        who:'Kelompok 2',
-        title:'Pengajuan Peminjaman Baru',
-        message:`${student.name} mengajukan peminjaman ${activeAsset.name} (${qtyNum} Unit) untuk diverifikasi.`,
-        type:'reminder',
-        link:'peminjaman'
-      })
+        meta:`NIM: ${student.nim} • Mahasiswa`,
+        tool:activeAsset.name,
+        qty:qtyNum,
+        code:activeAsset.code,
+        date:`${form.startDate} • 08:30 WIB`,
+        dueDate:form.endDate,
+        st:'Menunggu',
+        purpose:fullPurpose,
+        note:form.notes.trim()||'Menunggu verifikasi laboran untuk jadwal serah-terima fisik'
+      }
+      up('loans',currentLoans=>[newLoan,...(currentLoans||[])])
+      up('assets',allAssets=>(allAssets||[]).map(item=>{
+        if(item.code===activeAsset.code){
+          const newStock=Math.max(0,item.stock - qtyNum)
+          return {
+            ...item,
+            stock:newStock,
+            st:newStock===0?'Dipinjam':newStock<=3?'Terbatas':'Tersedia'
+          }
+        }
+        return item
+      }))
+      if(addNotification){
+        addNotification({
+          target:'mahasiswa',
+          who:student.name,
+          title:'Pengajuan Peminjaman Terkirim',
+          message:`Pengajuan peminjaman untuk ${activeAsset.name} (${qtyNum} Unit) telah tercatat dan sedang menunggu verifikasi Laboran.`,
+          type:'approved',
+          link:'m-peminjaman'
+        })
+        addNotification({
+          target:'laboran',
+          who:'Kelompok 2',
+          title:'Pengajuan Peminjaman Baru',
+          message:`${student.name} mengajukan peminjaman ${activeAsset.name} (${qtyNum} Unit) untuk diverifikasi.`,
+          type:'reminder',
+          link:'peminjaman'
+        })
+      }
     }
 
     if(toast) toast(`Pengajuan ${activeAsset.name} (${qtyNum} unit) berhasil dikirim.`, 'ok', 'Pengajuan Terkirim')
@@ -419,6 +465,16 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
           title={`Ajukan Peminjaman: ${activeAsset.name}`}
           onClose={()=>setBorrowModal(false)}
           maxWidth="max-w-lg"
+          footer={
+            <div className="flex gap-3">
+              <Btn v="ghost" className="flex-1 min-h-[44px]" onClick={()=>setBorrowModal(false)}>
+                Batal
+              </Btn>
+              <Btn className="flex-1 min-h-[44px]" onClick={submitLoan}>
+                Kirim Pengajuan
+              </Btn>
+            </div>
+          }
         >
           <div className="space-y-4">
             {/* Warning if student has unpaid fines */}
@@ -478,10 +534,7 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
                 min="1"
                 max={activeAsset.stock}
                 value={form.qty}
-                onChange={e=>{
-                  setForm({...form,qty:e.target.value})
-                  if(formErrors.qty) setFormErrors({...formErrors,qty:''})
-                }}
+                onChange={e=>handleQtyChange(e.target.value)}
                 error={formErrors.qty}
                 helper={`Tersedia ${activeAsset.stock} unit`}
               />
@@ -500,6 +553,40 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
                 </select>
               </label>
             </div>
+
+            {/* Specific physical unit (id_barang) selection */}
+            {(activeAsset.availableUnits||[]).length>0&&(
+              <div>
+                <div className="flex justify-between items-center mb-1.5">
+                  <span className="text-xs font-bold text-plum-700">
+                    Pilih Unit Fisik ({form.selectedBarangIds.length}/{Math.max(1,parseInt(form.qty,10)||1)} Unit)
+                  </span>
+                  <span className="text-xs text-plum-400">Klik kode aset</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {activeAsset.availableUnits.map(unit=>{
+                    const selected=form.selectedBarangIds.includes(unit.id_barang)
+                    return(
+                      <button
+                        key={unit.id_barang}
+                        type="button"
+                        onClick={()=>toggleUnitSelection(unit.id_barang)}
+                        className={`px-3 py-1.5 rounded-full font-mono text-xs font-bold transition-all cursor-pointer select-none ${
+                          selected
+                            ?'bg-plum-800 text-white shadow-xs border border-transparent'
+                            :'bg-white text-plum-800 border border-line/80 hover:bg-panel'
+                        }`}
+                      >
+                        {unit.kode_aset}
+                      </button>
+                    )
+                  })}
+                </div>
+                {formErrors.units&&(
+                  <p className="text-xs font-semibold text-rose-600 mt-1 animate-shake">{formErrors.units}</p>
+                )}
+              </div>
+            )}
 
             {/* Course / Supervisor */}
             <Field
@@ -538,15 +625,6 @@ export default function MhsKatalog({store:{s,up,addNotification,toast},go}){
                 className="mt-1 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 min-h-[44px] text-sm font-medium outline-none text-plum-900 focus:border-plum-600 transition placeholder:text-plum-400"
               />
             </label>
-
-            <div className="flex gap-3 pt-3 border-t border-line/50">
-              <Btn v="ghost" className="flex-1" onClick={()=>setBorrowModal(false)}>
-                Batal
-              </Btn>
-              <Btn className="flex-1" onClick={submitLoan}>
-                Kirim Pengajuan
-              </Btn>
-            </div>
           </div>
         </Modal>
       )}

@@ -1,39 +1,35 @@
-import {useState} from 'react'
+import {useMemo,useState} from 'react'
 import {
   Clock,Calendar,Boxes,ArrowUpRight,ChevronRight,
   ShieldAlert,BookOpen,QrCode,MapPin,CheckCircle2,
   Wrench,ArrowRight,Copy,Check
 } from 'lucide-react'
 import {Card,Badge,Btn,ToolThumbnail,Modal,DeadlineBadge} from '../../components/ui.jsx'
+import {QrCodeBox} from '../../components/QrTools.jsx'
 import {calculateStudentFine} from '../../store.js'
 
 export default function MhsBeranda({store:{s,toast},go}){
   const student=s.auth?.name
-    ? {name:s.auth.name,nim:s.auth.nim||s.student?.nim||'H0724517',prodi:s.auth.prodi||s.student?.prodi||'Pendidikan Teknologi Informasi'}
-    : (s.student||{name:'Agussalim',nim:'H0724517',prodi:'Pendidikan Teknologi Informasi'})
+    ? {id_pengguna:s.auth.id_pengguna,name:s.auth.name,nim:s.auth.nim||s.student?.nim||'H0724517',prodi:s.auth.prodi||s.student?.prodi||'Pendidikan Teknologi Informasi'}
+    : (s.student||{id_pengguna:1,name:'Agussalim',nim:'H0724517',prodi:'Pendidikan Teknologi Informasi'})
 
   const [qrModal,setQrModal]=useState(null)
   const [copied,setCopied]=useState(false)
 
   // Filter personal loans for student
-  const myLoans=(s.loans||[]).filter(l=>
+  const myLoans=useMemo(()=>(s.loans||[]).filter(l=>
+    (student.id_pengguna && l.id_peminjam===student.id_pengguna)||
     l.who?.toLowerCase().includes(student.name.toLowerCase())||
     l.meta?.includes(student.nim)||
     l.who===student.name
-  )
+  ),[s.loans,student.id_pengguna,student.name,student.nim])
 
-  const activeLoans=myLoans.filter(l=>l.st==='Dipinjam'||l.st==='Siap Ambil')
-  const waitingLoans=myLoans.filter(l=>l.st==='Menunggu')
-  const borrowedLoans=myLoans.filter(l=>l.st==='Dipinjam')
-  const readyLoans=myLoans.filter(l=>l.st==='Siap Ambil')
+  const activeLoans=useMemo(()=>myLoans.filter(l=>l.st==='Dipinjam'||l.st==='Siap Ambil'),[myLoans])
+  const waitingLoans=useMemo(()=>myLoans.filter(l=>l.st==='Menunggu'),[myLoans])
+  const borrowedLoans=useMemo(()=>myLoans.filter(l=>l.st==='Dipinjam'),[myLoans])
+  const readyLoans=useMemo(()=>myLoans.filter(l=>l.st==='Siap Ambil'),[myLoans])
 
-  // Returns and fine obligations
-  const myReturns=(s.returns||[]).filter(r=>
-    r.who?.toLowerCase().includes(student.name.toLowerCase())||
-    r.meta?.includes(student.nim)||
-    r.who===student.name
-  )
-  const totalFine=calculateStudentFine(s, student)
+  const totalFine=useMemo(()=>calculateStudentFine(s, student),[s,student])
 
   // Nearest deadline
   const nearestDueLoan=borrowedLoans.length>0 ? borrowedLoans[0] : readyLoans[0]
@@ -178,9 +174,9 @@ export default function MhsBeranda({store:{s,toast},go}){
               </Btn>
             </div>
           ):(
-            <div className="space-y-4">
+            <div className="space-y-4 max-h-[540px] overflow-y-auto overscroll-contain pr-1">
               {activeLoans.map(loan=>{
-                const asset=(s.assets||[]).find(a=>a.code===loan.code)
+                const asset=(s.assets||[]).find(a=>a.code===loan.code||(a.unitCodes&&a.unitCodes.includes(loan.code)))
                 const isReady=loan.st==='Siap Ambil'
                 const isBorrowed=loan.st==='Dipinjam'
                 return(
@@ -303,6 +299,11 @@ export default function MhsBeranda({store:{s,toast},go}){
           title="Tiket QR Serah-Terima Loket"
           onClose={()=>setQrModal(null)}
           maxWidth="max-w-md"
+          footer={
+            <Btn className="w-full min-h-[44px]" onClick={()=>setQrModal(null)}>
+              Tutup Tiket
+            </Btn>
+          }
         >
           <div className="space-y-4 text-center">
             <div className="p-5 rounded-2xl bg-white border-2 border-dashed border-plum-300 shadow-soft">
@@ -316,39 +317,23 @@ export default function MhsBeranda({store:{s,toast},go}){
                 </Badge>
               </div>
 
-              {/* QR Code SVG */}
-              <div className="w-44 h-44 mx-auto bg-canvas rounded-2xl border-2 border-plum-600/30 p-2.5 grid place-items-center">
-                <svg viewBox="0 0 160 160" className="w-full h-full text-plum-800">
-                  <rect width="160" height="160" fill="white" rx="6"/>
-                  <rect x="12" y="12" width="40" height="40" fill="#4a3e4e" rx="4"/>
-                  <rect x="20" y="20" width="24" height="24" fill="white"/>
-                  <rect x="26" y="26" width="12" height="12" fill="#4a3e4e"/>
-                  <rect x="108" y="12" width="40" height="40" fill="#4a3e4e" rx="4"/>
-                  <rect x="116" y="20" width="24" height="24" fill="white"/>
-                  <rect x="122" y="26" width="12" height="12" fill="#4a3e4e"/>
-                  <rect x="12" y="108" width="40" height="40" fill="#4a3e4e" rx="4"/>
-                  <rect x="20" y="116" width="24" height="24" fill="white"/>
-                  <rect x="26" y="122" width="12" height="12" fill="#4a3e4e"/>
-                  <rect x="64" y="24" width="8" height="20" fill="#4a3e4e"/>
-                  <rect x="80" y="16" width="16" height="8" fill="#4a3e4e"/>
-                  <rect x="72" y="60" width="16" height="16" fill="#4a3e4e"/>
-                  <rect x="24" y="64" width="16" height="8" fill="#4a3e4e"/>
-                  <rect x="112" y="64" width="24" height="8" fill="#4a3e4e"/>
-                  <rect x="60" y="96" width="28" height="8" fill="#4a3e4e"/>
-                  <rect x="100" y="96" width="12" height="20" fill="#4a3e4e"/>
-                  <rect x="124" y="116" width="16" height="16" fill="#4a3e4e"/>
-                  <rect x="68" y="124" width="20" height="12" fill="#4a3e4e"/>
-                </svg>
+              {/* QR Code Real */}
+              <div className="w-44 h-44 mx-auto bg-canvas rounded-2xl border-2 border-plum-600/30 p-2 grid place-items-center">
+                <QrCodeBox
+                  value={`PINJAM:${qrModal.id_peminjaman || qrModal.id}`}
+                  size={146}
+                  fgColor="#4a3e4e"
+                />
               </div>
 
               <div className="mt-2">
                 <button
                   type="button"
-                  onClick={()=>handleCopyId(`#PINJAM-${String(qrModal.id).slice(-4)}`)}
+                  onClick={()=>handleCopyId(`PINJAM:${qrModal.id_peminjaman || qrModal.id}`)}
                   className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-plum-700 bg-panel px-3 py-1 rounded-full border border-line/60 hover:bg-input transition cursor-pointer"
                 >
                   {copied?<Check size={12} className="text-emerald-700"/>:<Copy size={12}/>}
-                  <span>#PINJAM-{String(qrModal.id).slice(-4)}</span>
+                  <span>PINJAM:{qrModal.id_peminjaman || qrModal.id}</span>
                 </button>
               </div>
 
@@ -362,10 +347,6 @@ export default function MhsBeranda({store:{s,toast},go}){
             <p className="text-xs text-plum-500 leading-relaxed">
               Tunjukkan kode QR ini ke layar petugas <b>Laboran</b> di loket serah-terima fisik untuk verifikasi alat.
             </p>
-
-            <Btn className="w-full" onClick={()=>setQrModal(null)}>
-              Tutup Tiket
-            </Btn>
           </div>
         </Modal>
       )}

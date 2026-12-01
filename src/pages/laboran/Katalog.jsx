@@ -1,24 +1,26 @@
-import {useState} from 'react'
+import {useMemo,useState} from 'react'
 import {Plus,MapPin,QrCode,Boxes,Layers,Wrench,RotateCcw} from 'lucide-react'
 import {Card,Badge,Btn,SearchBox,Tabs,PageHead,Pager,Modal,Field,EmptyState,ToolVisualHeader} from '../../components/ui.jsx'
+import {QrCodeBox} from '../../components/QrTools.jsx'
 
 const cats=['Semua','Alat Ukur','Mikrokontroler','Jaringan','Komputer & Proyektor']
 const tone={Tersedia:'ok',Terbatas:'warn',Dipinjam:'bad',Perbaikan:'mute'}
 
-export default function Katalog({store:{s,up,toast},go}){
+export default function Katalog({store:{s,up,toast,createAssetGroup},go}){
   const [q,setQ]=useState('')
   const [cat,setCat]=useState('Semua')
   const [add,setAdd]=useState(false)
   const [qrAsset,setQrAsset]=useState(null)
+  const [qrUnitCode,setQrUnitCode]=useState('')
   const [form,setForm]=useState({name:'',code:'',loc:'',cat:'Alat Ukur',stock:1,spec:''})
   const [errors,setErrors]=useState({})
 
-  const list=(s.assets||[]).filter(a=>
+  const list=useMemo(()=>(s.assets||[]).filter(a=>
     (cat==='Semua'||a.cat===cat)&&
-    (a.name+a.code+a.cat+a.loc).toLowerCase().includes(q.toLowerCase())
-  )
+    (a.name+a.code+(a.unitCodes||[]).join(' ')+a.cat+a.loc).toLowerCase().includes(q.toLowerCase())
+  ),[s.assets,cat,q])
 
-  const handleSave=()=>{
+  const handleSave=async()=>{
     const newErrors={}
     if(!form.name.trim()) newErrors.name='Nama alat wajib diisi.'
     if(!form.code.trim()) newErrors.code='Kode aset unik wajib diisi (misal: ELK-OSC-002).'
@@ -33,22 +35,27 @@ export default function Katalog({store:{s,up,toast},go}){
     }
 
     setErrors({})
-    const newAsset={
-      code:form.code.trim().toUpperCase(),
-      name:form.name.trim(),
-      cat:form.cat,
-      loc:form.loc.trim(),
-      stock:stockNum,
-      cond:'Baik',
-      st:stockNum>3?'Tersedia':stockNum>0?'Terbatas':'Dipinjam',
-      spec:form.spec.trim()||'Spesifikasi standar laboratorium.',
-      accessories:['Kabel Power Standard','Buku Petunjuk'],
-      rules:'Patuhi SOP keselamatan kerja laboratorium.',
-      img:`/img/${form.code.trim().toUpperCase()}.jpg`
+    if(createAssetGroup){
+      const res=await createAssetGroup(form)
+      if(!res?.ok) return
+    }else{
+      const newAsset={
+        code:form.code.trim().toUpperCase(),
+        name:form.name.trim(),
+        cat:form.cat,
+        loc:form.loc.trim(),
+        stock:stockNum,
+        cond:'Baik',
+        st:stockNum>3?'Tersedia':stockNum>0?'Terbatas':'Dipinjam',
+        spec:form.spec.trim()||'Spesifikasi standar laboratorium.',
+        accessories:['Kabel Power Standard','Buku Petunjuk'],
+        rules:'Patuhi SOP keselamatan kerja laboratorium.',
+        img:`/img/${form.code.trim().toUpperCase()}.jpg`
+      }
+      up('assets',a=>[newAsset,...(a||[])])
     }
 
-    up('assets',a=>[newAsset,...(a||[])])
-    if(toast) toast(`Aset ${newAsset.name} (${newAsset.code}) berhasil ditambahkan.`, 'ok', 'Aset Tersimpan')
+    if(toast) toast(`Aset ${form.name.trim()} (${form.code.trim().toUpperCase()}) berhasil ditambahkan.`, 'ok', 'Aset Tersimpan')
 
     setAdd(false)
     setForm({name:'',code:'',loc:'',cat:'Alat Ukur',stock:1,spec:''})
@@ -135,7 +142,7 @@ export default function Katalog({store:{s,up,toast},go}){
                   <Btn
                     v="ghost"
                     aria-label="QR Aset"
-                    onClick={()=>setQrAsset(a)}
+                    onClick={()=>{setQrAsset(a);setQrUnitCode(a.code)}}
                     className="px-3.5 min-h-[44px]"
                     title="Buka QR Label Aset"
                   >
@@ -165,6 +172,16 @@ export default function Katalog({store:{s,up,toast},go}){
           title="Tambah Aset Laboratorium Baru"
           onClose={()=>setAdd(false)}
           maxWidth="max-w-lg"
+          footer={
+            <div className="flex gap-3">
+              <Btn v="ghost" className="flex-1 min-h-[44px]" onClick={()=>setAdd(false)}>
+                Batal
+              </Btn>
+              <Btn className="flex-1 min-h-[44px]" onClick={handleSave}>
+                Simpan Aset Baru
+              </Btn>
+            </div>
+          }
         >
           <div className="space-y-4">
             <Field
@@ -218,16 +235,36 @@ export default function Katalog({store:{s,up,toast},go}){
                 </select>
               </label>
 
-              <Field
-                label="Lokasi Penyimpanan / Rak"
-                placeholder="Lab Instrumentasi • Rak B-03"
-                value={form.loc}
-                onChange={e=>{
-                  setForm({...form,loc:e.target.value})
-                  if(errors.loc) setErrors({...errors,loc:''})
-                }}
-                error={errors.loc}
-              />
+              {(s.locations||[]).length>0?(
+                <label className="block text-xs font-bold text-plum-700">
+                  Lokasi Penyimpanan / Rak
+                  <select
+                    value={form.loc}
+                    onChange={e=>{
+                      setForm({...form,loc:e.target.value})
+                      if(errors.loc) setErrors({...errors,loc:''})
+                    }}
+                    className="mt-1 w-full rounded-xl border border-line bg-white px-3.5 py-2 text-sm font-medium outline-none text-plum-900 focus:border-plum-600 transition"
+                  >
+                    <option value="">-- Pilih Lokasi Rak --</option>
+                    {(s.locations||[]).map(l=>(
+                      <option key={l.id_lokasi} value={l.nama_lokasi}>{l.nama_lokasi}</option>
+                    ))}
+                  </select>
+                  {errors.loc&&<span className="text-xs font-semibold text-rose-600 mt-1 block">{errors.loc}</span>}
+                </label>
+              ):(
+                <Field
+                  label="Lokasi Penyimpanan / Rak"
+                  placeholder="Lab Instrumentasi • Rak B-03"
+                  value={form.loc}
+                  onChange={e=>{
+                    setForm({...form,loc:e.target.value})
+                    if(errors.loc) setErrors({...errors,loc:''})
+                  }}
+                  error={errors.loc}
+                />
+              )}
             </div>
 
             <label className="block text-xs font-bold text-plum-700">
@@ -240,15 +277,6 @@ export default function Katalog({store:{s,up,toast},go}){
                 className="mt-1 w-full rounded-xl border border-line bg-white p-3 text-sm font-medium outline-none text-plum-900 focus:border-plum-600 transition placeholder:text-plum-400"
               />
             </label>
-
-            <div className="flex gap-3 pt-3 border-t border-line/50">
-              <Btn v="ghost" className="flex-1" onClick={()=>setAdd(false)}>
-                Batal
-              </Btn>
-              <Btn className="flex-1" onClick={handleSave}>
-                Simpan Aset Baru
-              </Btn>
-            </div>
           </div>
         </Modal>
       )}
@@ -256,37 +284,45 @@ export default function Katalog({store:{s,up,toast},go}){
       {/* MODAL QR CODE LABEL ASET */}
       {qrAsset&&(
         <Modal
-          title={`Label QR Aset: ${qrAsset.code}`}
+          title={`Label QR Aset: ${qrUnitCode||qrAsset.code}`}
           onClose={()=>setQrAsset(null)}
           maxWidth="max-w-md"
+          footer={
+            <Btn className="w-full min-h-[44px]" onClick={()=>setQrAsset(null)}>
+              Tutup Label QR
+            </Btn>
+          }
         >
           <div className="space-y-4 text-center">
             <div className="p-5 rounded-2xl bg-white border-2 border-dashed border-plum-300">
               <p className="font-extrabold text-base text-plum-900">{qrAsset.name}</p>
-              <p className="font-mono text-xs font-bold text-plum-600 mt-0.5">{qrAsset.code} • {qrAsset.cat}</p>
+              <p className="font-mono text-xs font-bold text-plum-600 mt-0.5">{qrUnitCode||qrAsset.code} • {qrAsset.cat}</p>
 
-              <div className="w-48 h-48 mx-auto bg-canvas rounded-2xl border-2 border-plum-600/30 p-3 my-4 grid place-items-center">
-                <svg viewBox="0 0 160 160" className="w-full h-full text-plum-900">
-                  <rect width="160" height="160" fill="white" rx="6"/>
-                  <rect x="12" y="12" width="40" height="40" fill="#2d2232" rx="4"/>
-                  <rect x="20" y="20" width="24" height="24" fill="white"/>
-                  <rect x="26" y="26" width="12" height="12" fill="#2d2232"/>
-                  <rect x="108" y="12" width="40" height="40" fill="#2d2232" rx="4"/>
-                  <rect x="116" y="20" width="24" height="24" fill="white"/>
-                  <rect x="122" y="26" width="12" height="12" fill="#2d2232"/>
-                  <rect x="12" y="108" width="40" height="40" fill="#2d2232" rx="4"/>
-                  <rect x="20" y="116" width="24" height="24" fill="white"/>
-                  <rect x="26" y="122" width="12" height="12" fill="#2d2232"/>
-                  <rect x="64" y="24" width="8" height="20" fill="#2d2232"/>
-                  <rect x="80" y="16" width="16" height="8" fill="#2d2232"/>
-                  <rect x="72" y="60" width="16" height="16" fill="#2d2232"/>
-                  <rect x="24" y="64" width="16" height="8" fill="#2d2232"/>
-                  <rect x="112" y="64" width="24" height="8" fill="#2d2232"/>
-                  <rect x="60" y="96" width="28" height="8" fill="#2d2232"/>
-                  <rect x="100" y="96" width="12" height="20" fill="#2d2232"/>
-                  <rect x="124" y="116" width="16" height="16" fill="#2d2232"/>
-                  <rect x="68" y="124" width="20" height="12" fill="#2d2232"/>
-                </svg>
+              {(qrAsset.unitCodes||[]).length>1&&(
+                <div className="flex flex-wrap justify-center gap-1.5 mt-3">
+                  {qrAsset.unitCodes.map(uc=>(
+                    <button
+                      key={uc}
+                      type="button"
+                      onClick={()=>setQrUnitCode(uc)}
+                      className={`px-2.5 py-1 rounded-full font-mono text-[11px] font-bold transition cursor-pointer ${
+                        (qrUnitCode||qrAsset.code)===uc
+                          ?'bg-plum-800 text-white'
+                          :'bg-canvas text-plum-800 border border-line/70 hover:bg-panel'
+                      }`}
+                    >
+                      {uc}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="w-48 h-48 mx-auto bg-canvas rounded-2xl border-2 border-plum-600/30 p-2.5 my-4 grid place-items-center">
+                <QrCodeBox
+                  value={qrUnitCode||qrAsset.code}
+                  size={156}
+                  fgColor="#221824"
+                />
               </div>
 
               <p className="text-xs text-plum-600 font-medium">
@@ -297,10 +333,6 @@ export default function Katalog({store:{s,up,toast},go}){
             <p className="text-xs text-plum-500">
               Cetak label ini dan tempelkan pada kotak instrumen atau rak penyimpanan laboratorium.
             </p>
-
-            <Btn className="w-full" onClick={()=>setQrAsset(null)}>
-              Tutup Label QR
-            </Btn>
           </div>
         </Modal>
       )}
