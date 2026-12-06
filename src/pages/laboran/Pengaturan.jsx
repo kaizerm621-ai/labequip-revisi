@@ -15,13 +15,48 @@ const Sec=({t,d,icon:Icon,children})=>(
 
 export default function Pengaturan({store:{s,up,toast}}){
   const [f,setF]=useState(s.settings||{})
+  const [errors,setErrors]=useState({})
 
   const ch=(k,v)=>{
     setF(prev=>({...prev,[k]:v}))
+    if(errors[k]) setErrors(prev=>({...prev,[k]:''}))
+  }
+
+  const validateTariff=(rawValue,label)=>{
+    if(rawValue===''||rawValue===null||rawValue===undefined){
+      return `${label} wajib diisi (minimal Rp 0).`
+    }
+    const num=Number(rawValue)
+    if(Number.isNaN(num)||!Number.isFinite(num)){
+      return `${label} harus berupa angka yang valid.`
+    }
+    if(num<0){
+      return `${label} tidak boleh bernilai negatif.`
+    }
+    return ''
   }
 
   const handleSave=()=>{
-    up('settings',f)
+    const newErrors={}
+    const lateErr=validateTariff(f.fineLate,'Tarif denda keterlambatan')
+    const lostErr=validateTariff(f.fineLost,'Kompensasi hilang / rusak')
+    if(lateErr) newErrors.fineLate=lateErr
+    if(lostErr) newErrors.fineLost=lostErr
+
+    if(Object.keys(newErrors).length>0){
+      setErrors(newErrors)
+      if(toast) toast('Tarif denda tidak valid atau bernilai negatif. Perubahan tidak disimpan.', 'bad', 'Validasi Gagal')
+      return
+    }
+
+    setErrors({})
+    const normalized={
+      ...f,
+      fineLate:Math.trunc(Number(f.fineLate)),
+      fineLost:Math.trunc(Number(f.fineLost))
+    }
+    setF(normalized)
+    up('settings',normalized)
     if(toast) toast('Perubahan pengaturan laboratorium berhasil disimpan.', 'ok', 'Pengaturan Disimpan')
   }
 
@@ -80,14 +115,28 @@ export default function Pengaturan({store:{s,up,toast}}){
           <Field
             label="Tarif Denda Keterlambatan (Rp / hari)"
             type="number"
-            value={f.fineLate||5000}
-            onChange={e=>ch('fineLate',Math.max(0,parseInt(e.target.value,10)||0))}
+            min="0"
+            value={f.fineLate ?? ''}
+            onChange={e=>{
+              const val=e.target.value
+              ch('fineLate',val)
+              const err=validateTariff(val,'Tarif denda keterlambatan')
+              setErrors(prev=>({...prev,fineLate:err}))
+            }}
+            error={errors.fineLate}
           />
           <Field
             label="Kompensasi Hilang / Rusak (Rp / unit)"
             type="number"
-            value={f.fineLost||150000}
-            onChange={e=>ch('fineLost',Math.max(0,parseInt(e.target.value,10)||0))}
+            min="0"
+            value={f.fineLost ?? ''}
+            onChange={e=>{
+              const val=e.target.value
+              ch('fineLost',val)
+              const err=validateTariff(val,'Kompensasi hilang / rusak')
+              setErrors(prev=>({...prev,fineLost:err}))
+            }}
+            error={errors.fineLost}
           />
         </div>
 

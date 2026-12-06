@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useCallback,useMemo,useState} from 'react'
 import {
   Wrench,AlertTriangle,CheckCircle,ShieldAlert,Plus,FileText,
   History,DollarSign,ArrowRight,CheckCircle2,Layers,AlertCircle
@@ -32,29 +32,27 @@ export default function MhsRiwayatKendala({store:{s,up,addNotification,toast,cre
   const [reportModal,setReportModal]=useState(false)
   const [formErrors,setFormErrors]=useState({})
 
-  const student=s.auth?.name
-    ? {id_pengguna:s.auth.id_pengguna,name:s.auth.name,nim:s.auth.nim||s.student?.nim||'H0724517',prodi:s.auth.prodi||s.student?.prodi||'Pendidikan Teknologi Informasi'}
-    : (s.student||{id_pengguna:1,name:'Agussalim',nim:'H0724517',prodi:'Pendidikan Teknologi Informasi'})
+  const student=useMemo(()=>s.auth?.name
+    ? {id_pengguna:s.auth.id_pengguna,name:s.auth.name,nim:s.auth.nim||'-',prodi:s.auth.prodi||'Pendidikan Teknologi Informasi'}
+    : {id_pengguna:null,name:'Mahasiswa',nim:'-',prodi:'Pendidikan Teknologi Informasi'},[s.auth])
 
   // Filter returns for student
-  const myReturns=(s.returns||[]).filter(r=>
+  const myReturns=useMemo(()=>(s.returns||[]).filter(r=>
     (student.id_pengguna && r.id_peminjam===student.id_pengguna)||
-    r.who?.toLowerCase().includes(student.name.toLowerCase())||
-    r.meta?.includes(student.nim)||
-    r.who===student.name
-  )
+    (student.name!=='Mahasiswa' && r.who?.toLowerCase().includes(student.name.toLowerCase()))||
+    (student.nim!=='-' && r.meta?.includes(student.nim))
+  ),[s.returns,student])
 
   // Filter reports for student
-  const myReports=(s.reports||[]).filter(r=>
+  const myReports=useMemo(()=>(s.reports||[]).filter(r=>
     (student.id_pengguna && r.id_pelapor===student.id_pengguna)||
-    r.who?.toLowerCase().includes(student.name.toLowerCase())||
-    r.meta?.includes(student.nim)||
-    r.who===student.name
-  )
+    (student.name!=='Mahasiswa' && r.who?.toLowerCase().includes(student.name.toLowerCase()))||
+    (student.nim!=='-' && r.meta?.includes(student.nim))
+  ),[s.reports,student])
 
   // Report form state
   const [form,setForm]=useState({
-    toolCode:s.assets?.[0]?.code||'ELK-ESP-015',
+    toolCode:s.assets?.[0]?.code||'',
     idDetailKembali:'',
     issueType:'Kerusakan Komponen / Retak Fisik',
     severity:'Sedang',
@@ -62,11 +60,11 @@ export default function MhsRiwayatKendala({store:{s,up,addNotification,toast,cre
   })
 
   // Summary statistics
-  const totalFine=calculateStudentFine(s, student)
-  const completedReturns=myReturns.filter(r=>r.st==='Selesai').length
-  const activeReports=myReports.filter(r=>r.st!=='Selesai').length
+  const totalFine=useMemo(()=>calculateStudentFine(s, student),[s,student])
+  const completedReturns=useMemo(()=>myReturns.filter(r=>r.st==='Selesai').length,[myReturns])
+  const activeReports=useMemo(()=>myReports.filter(r=>r.st!=='Selesai').length,[myReports])
 
-  const handleCreateReport=async()=>{
+  const handleCreateReport=useCallback(async()=>{
     const errors={}
     if(!form.description.trim()){
       errors.description='Mohon isi uraian kronologi dan detail kendala yang dialami.'
@@ -80,7 +78,7 @@ export default function MhsRiwayatKendala({store:{s,up,addNotification,toast,cre
 
     setFormErrors({})
     const selectedAsset=(s.assets||[]).find(a=>a.code===form.toolCode)||{name:'Peralatan Lab',code:form.toolCode}
-    let newReportId=`#LKP-2026-${String(14+(s.reports||[]).length).padStart(3,'0')}`
+    let newReportId=`#LKP-${Date.now()}`
 
     if(createReport){
       const res=await createReport({
@@ -94,62 +92,29 @@ export default function MhsRiwayatKendala({store:{s,up,addNotification,toast,cre
       })
       if(!res?.ok) return
       if(res.id) newReportId=res.id
-    }else{
-      const newReport={
-        id:newReportId,
-        who:student.name,
-        meta:`NIM: ${student.nim} • Mahasiswa`,
-        tool:selectedAsset.name,
-        code:selectedAsset.code,
-        issue:`[${form.issueType}] ${form.description.trim()}`,
-        severity:form.severity,
-        date:new Date().toLocaleDateString('id-ID'),
-        decision:'Menunggu verifikasi Asisten Laboratorium',
-        st:'Proses',
-        progress:'Laporan diterima • Menunggu inspeksi fisik loket'
-      }
-      up('reports',prevReports=>[newReport,...(prevReports||[])])
-      if(addNotification){
-        addNotification({
-          target:'mahasiswa',
-          who:student.name,
-          title:`Laporan Kendala ${newReportId} Terkirim`,
-          message:`Laporan kendala untuk ${selectedAsset.name} telah masuk ke sistem Laboran untuk ditindaklanjuti.`,
-          type:'report',
-          link:'m-riwayat'
-        })
-        addNotification({
-          target:'laboran',
-          who:'Kelompok 2',
-          title:`Laporan Kendala Baru ${newReportId}`,
-          message:`${student.name} melaporkan kendala pada ${selectedAsset.name} (${form.severity}).`,
-          type:'report',
-          link:'laporan'
-        })
-      }
     }
 
     if(toast) toast(`Laporan kendala ${newReportId} berhasil dikirim ke antrean Laboran.`, 'ok', 'Laporan Terkirim')
 
     setReportModal(false)
     setForm({
-      toolCode:s.assets?.[0]?.code||'ELK-ESP-015',
+      toolCode:s.assets?.[0]?.code||'',
       idDetailKembali:'',
       issueType:'Kerusakan Komponen / Retak Fisik',
       severity:'Sedang',
       description:''
     })
     setActiveTab('reports')
-  }
+  },[createReport,form,s.assets,student,toast])
 
   // Filtered lists
-  const filteredReturns=myReturns.filter(r=>
+  const filteredReturns=useMemo(()=>myReturns.filter(r=>
     (r.tool+r.code+r.id+(r.cond||'')+(r.due||'')+(r.back||'')).toLowerCase().includes(q.toLowerCase())
-  )
+  ),[myReturns,q])
 
-  const filteredReports=myReports.filter(r=>
+  const filteredReports=useMemo(()=>myReports.filter(r=>
     (r.tool+r.code+r.id+(r.issue||'')+(r.progress||'')+(r.decision||'')).toLowerCase().includes(q.toLowerCase())
-  )
+  ),[myReports,q])
 
   return(
     <div className="space-y-6">

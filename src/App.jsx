@@ -1,28 +1,28 @@
-import { useState, useEffect, useRef } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   LayoutGrid, Package, ArrowLeftRight, Undo2, Wrench, Settings,
   LogOut, Bell, Menu, RotateCcw, Shield, History, GraduationCap,
   CheckCircle2, Clock, AlertTriangle, X, ArrowRight, Check
 } from 'lucide-react'
 import { useStore } from './store.js'
-import { cx, Btn, Badge, ToastContainer } from './components/ui.jsx'
+import { cx, Btn, Badge, ToastContainer, useScrollLock, resetScrollLock } from './components/ui.jsx'
 
 // Auth Pages
 import Login from './pages/auth/Login.jsx'
 
-// Laboran Pages
-import Dashboard from './pages/laboran/Dashboard.jsx'
-import Katalog from './pages/laboran/Katalog.jsx'
-import Peminjaman from './pages/laboran/Peminjaman.jsx'
-import Pengembalian from './pages/laboran/Pengembalian.jsx'
-import Laporan from './pages/laboran/Laporan.jsx'
-import Pengaturan from './pages/laboran/Pengaturan.jsx'
+// Laboran Pages (lazy-loaded)
+const Dashboard = lazy(() => import('./pages/laboran/Dashboard.jsx'))
+const Katalog = lazy(() => import('./pages/laboran/Katalog.jsx'))
+const Peminjaman = lazy(() => import('./pages/laboran/Peminjaman.jsx'))
+const Pengembalian = lazy(() => import('./pages/laboran/Pengembalian.jsx'))
+const Laporan = lazy(() => import('./pages/laboran/Laporan.jsx'))
+const Pengaturan = lazy(() => import('./pages/laboran/Pengaturan.jsx'))
 
-// Mahasiswa Pages
-import MhsBeranda from './pages/mahasiswa/MhsBeranda.jsx'
-import MhsKatalog from './pages/mahasiswa/MhsKatalog.jsx'
-import MhsPeminjaman from './pages/mahasiswa/MhsPeminjaman.jsx'
-import MhsRiwayatKendala from './pages/mahasiswa/MhsRiwayatKendala.jsx'
+// Mahasiswa Pages (lazy-loaded)
+const MhsBeranda = lazy(() => import('./pages/mahasiswa/MhsBeranda.jsx'))
+const MhsKatalog = lazy(() => import('./pages/mahasiswa/MhsKatalog.jsx'))
+const MhsPeminjaman = lazy(() => import('./pages/mahasiswa/MhsPeminjaman.jsx'))
+const MhsRiwayatKendala = lazy(() => import('./pages/mahasiswa/MhsRiwayatKendala.jsx'))
 
 const laboranNav = [
   ['dashboard', 'Dashboard', LayoutGrid],
@@ -58,35 +58,61 @@ const pages = {
 export default function App() {
   const store = useStore()
   const auth = store.s.auth
-  const isMhs = auth?.role === 'mahasiswa'
-  const defaultPage = auth ? (isMhs ? 'm-beranda' : 'dashboard') : 'login'
+  const isVerifiedAuth = Boolean(auth?.verified && auth?.id_pengguna)
+  const isMhs = isVerifiedAuth && Number(auth.id_peran) === 1
+  const defaultPage = isVerifiedAuth ? (isMhs ? 'm-beranda' : 'dashboard') : 'login'
 
   const [page, setPage] = useState(() => location.hash.slice(1) || defaultPage)
   const [open, setOpen] = useState(false)
   const [showNotifs, setShowNotifs] = useState(false)
   const notifRef = useRef(null)
 
-  // Listen to hash changes and enforce role-based access
+  // Kunci scroll latar hanya saat drawer menu mobile terbuka
+  useScrollLock(open)
+
+  // Tutup drawer menu mobile saat menekan Escape atau saat logout/tidak terautentikasi
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open])
+
+  useEffect(() => {
+    if (!isVerifiedAuth || page === 'login') {
+      setOpen(false)
+      setShowNotifs(false)
+      resetScrollLock()
+    }
+  }, [isVerifiedAuth, page])
+
+  // Listen to hash changes and enforce server-verified role-based access
   useEffect(() => {
     const handleHash = () => {
+      if (store.authChecking) return
       const p = location.hash.slice(1)
-      if (!auth) {
+      if (!isVerifiedAuth) {
+        if (p && p !== 'login') location.hash = 'login'
         setPage('login')
         return
       }
 
-      if (!p) {
-        setPage(isMhs ? 'm-beranda' : 'dashboard')
+      if (!p || p === 'login') {
+        const home = isMhs ? 'm-beranda' : 'dashboard'
+        location.hash = home
+        setPage(home)
         return
       }
 
       // Route guard: Prevent Mahasiswa from accessing Laboran pages & vice versa
-      if (isMhs && !p.startsWith('m-')) {
+      if (isMhs && (!p.startsWith('m-') || !pages[p])) {
         location.hash = 'm-beranda'
         setPage('m-beranda')
         return
       }
-      if (!isMhs && p.startsWith('m-')) {
+      if (!isMhs && (p.startsWith('m-') || !pages[p])) {
         location.hash = 'dashboard'
         setPage('dashboard')
         return
@@ -98,7 +124,7 @@ export default function App() {
     handleHash()
     addEventListener('hashchange', handleHash)
     return () => removeEventListener('hashchange', handleHash)
-  }, [auth, isMhs])
+  }, [isVerifiedAuth, isMhs, store.authChecking])
 
   // Close notification popover on outside click
   useEffect(() => {
@@ -111,24 +137,45 @@ export default function App() {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  const go = (p) => {
+  const go = useCallback((p) => {
     location.hash = p
     setPage(p)
     setOpen(false)
     setShowNotifs(false)
-  }
+    resetScrollLock()
+  }, [])
 
   // Handle Logout (Single Entry back to Login)
-  const handleLogout = () => {
+  const handleLogout = useCallback(async () => {
     if (confirm('Keluar dari sesi akun Anda dan kembali ke Halaman Login?')) {
-      store.logout()
+      await store.logout()
       if (store.toast) store.toast('Sesi akun Anda telah keluar.', 'info', 'Logout Berhasil')
       go('login')
     }
+  }, [go, store])
+
+  const notifications = useMemo(
+    () => (store.s.notifications || []).filter((n) => (isMhs ? n.target === 'mahasiswa' : n.target === 'laboran')),
+    [store.s.notifications, isMhs]
+  )
+  const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications])
+
+  if (store.authChecking) {
+    return (
+      <div className="min-h-dvh grid place-items-center bg-canvas text-plum-900 p-6">
+        <ToastContainer toasts={store.toasts} onDismiss={store.dismissToast} />
+        <div className="text-center space-y-2">
+          <div className="w-10 h-10 mx-auto rounded-2xl bg-plum-900 text-panel grid place-items-center font-black text-lg shadow-soft animate-pulse">
+            L
+          </div>
+          <p className="text-xs font-bold text-plum-600">Memverifikasi sesi LabEquip...</p>
+        </div>
+      </div>
+    )
   }
 
   // If not authenticated or on 'login' page, render Login view standalone
-  if (!auth || page === 'login') {
+  if (!isVerifiedAuth || page === 'login') {
     return (
       <>
         <ToastContainer toasts={store.toasts} onDismiss={store.dismissToast} />
@@ -148,18 +195,15 @@ export default function App() {
 
   const Page = pages[page] || (isMhs ? MhsBeranda : Dashboard)
   const navList = isMhs ? mahasiswaNav : laboranNav
-  const student = auth?.name
-    ? { name: auth.name, nim: auth.nim || store.s.student?.nim || 'H0724517', avatar: store.s.student?.avatar || 'AG' }
-    : (store.s.student || { name: 'Agussalim', nim: 'H0724517', avatar: 'AG' })
-
-  // Filtered notifications for current role
-  const notifications = (store.s.notifications || []).filter(n =>
-    isMhs ? n.target === 'mahasiswa' : n.target === 'laboran'
-  )
-  const unreadCount = notifications.filter(n => !n.read).length
+  const student = {
+    id_pengguna: auth.id_pengguna,
+    name: auth.name || 'Mahasiswa',
+    nim: auth.nim || '-',
+    avatar: auth.avatar || 'PT'
+  }
 
   return (
-    <div className="min-h-screen lg:flex bg-canvas">
+    <div className="min-h-dvh lg:flex bg-canvas">
       <ToastContainer toasts={store.toasts} onDismiss={store.dismissToast} />
       {/* SIDEBAR NAVIGATION
           ─ Mobile:  fixed fullscreen overlay (slide-in dari kiri)
@@ -167,8 +211,8 @@ export default function App() {
             panjang bisa di-scroll mandiri tanpa ikut konten utama       */}
       <aside
         className={cx(
-          'fixed inset-y-0 left-0 z-40 w-[245px] bg-side border-r border-line/60 flex flex-col transition-transform duration-200 overflow-hidden',
-          'lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:z-auto lg:shrink-0',
+          'fixed inset-y-0 left-0 !mt-0 m-0 z-40 w-[245px] h-full lg:h-screen bg-side border-r border-line/60 flex flex-col transition-transform duration-200 overflow-hidden',
+          'lg:sticky lg:top-0 lg:translate-x-0 lg:z-auto lg:shrink-0',
           open ? 'translate-x-0' : '-translate-x-full'
         )}
       >
@@ -216,16 +260,16 @@ export default function App() {
           <div className="border-t border-line/60 pt-4 space-y-1.5 mt-auto">
             {!isMhs && (
               <button
-                onClick={() => {
-                  if (confirm('Reset semua data demo ke kondisi awal?')) {
-                    store.reset()
-                    if (store.toast) store.toast('Data demo telah dikembalikan ke kondisi awal.', 'ok', 'Reset Berhasil')
+                onClick={async () => {
+                  if (confirm('Keluar dan bersihkan preferensi tampilan lokal?')) {
+                    await store.reset()
+                    if (store.toast) store.toast('Preferensi lokal dibersihkan dan sesi ditutup.', 'ok', 'Reset Berhasil')
                     go('login')
                   }
                 }}
                 className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-plum-600 hover:text-plum-900 hover:bg-white/60 rounded-lg transition cursor-pointer"
               >
-                <RotateCcw size={14} /> Reset Data Demo
+                <RotateCcw size={14} /> Reset Preferensi Lokal
               </button>
             )}
             <button
@@ -241,16 +285,15 @@ export default function App() {
       {/* MOBILE BACKDROP OVERLAY */}
       {open && (
         <div
-          className="fixed inset-0 z-30 bg-plum-900/50 backdrop-blur-xs lg:hidden"
+          className="fixed inset-0 !mt-0 m-0 z-30 bg-plum-900/50 backdrop-blur-xs lg:hidden overscroll-contain"
           onClick={() => setOpen(false)}
         />
       )}
 
       {/* MAIN VIEW AREA
-          ─ flex-1 + min-w-0 mencegah overflow horizontal
-          ─ overflow-y-auto membuat konten utama scroll mandiri
-          ─ h-screen pada desktop agar batas tinggi jelas          */}
-      <main className="flex-1 min-w-0 overflow-y-auto overscroll-contain lg:h-screen p-4 sm:p-5 lg:p-6">
+          ─ Mobile: scroll dokumen alami agar pull-to-refresh & scroll sentuh lancar
+          ─ Desktop (lg): flex-1 + h-screen + overflow-y-auto agar scroll mandiri */}
+      <main className="flex-1 min-w-0 lg:overflow-y-auto lg:overscroll-contain lg:h-screen p-4 sm:p-5 lg:p-6">
         {/* TOP BAR / HEADER */}
         <div className="flex items-center justify-between gap-3 mb-5 relative">
           <div className="flex items-center gap-3">
@@ -401,7 +444,15 @@ export default function App() {
         </div>
 
         {/* ACTIVE PAGE CONTENT */}
-        <Page store={store} go={go} />
+        <Suspense
+          fallback={
+            <div className="py-12 text-center text-xs font-semibold text-plum-500">
+              Memuat halaman...
+            </div>
+          }
+        >
+          <Page store={store} go={go} />
+        </Suspense>
       </main>
     </div>
   )

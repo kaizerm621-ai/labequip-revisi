@@ -1,7 +1,7 @@
 import {useState,useEffect} from 'react'
 import {createPortal} from 'react-dom'
 import {
-  X,Search,ChevronRight,Package,CheckCircle2,AlertTriangle,
+  X,Search,ChevronLeft,ChevronRight,Package,CheckCircle2,AlertTriangle,
   AlertCircle,Info,Boxes,RotateCcw,Activity,Cpu,Network,Monitor
 } from 'lucide-react'
 
@@ -95,21 +95,83 @@ export const PageHead=({title,sub,action})=>(
   </div>
 )
 
-export const Pager=({text})=>(
-  <div className="flex items-center justify-between pt-4 text-xs text-plum-500 font-medium">
-    <span>{text}</span>
-    <div className="flex gap-1 items-center">
-      {[1,2,3].map(n=>(
-        <span key={n} className={cx('grid place-items-center w-8 h-8 rounded-full font-bold transition-all duration-150',n===1?'bg-plum-700 text-white':'bg-white border border-line hover:border-plum-400')}>
-          {n}
-        </span>
-      ))}
-      <ChevronRight size={16} className="self-center ml-1 text-plum-400"/>
-    </div>
-  </div>
-)
+const pageWindow=(current,total)=>{
+  if(total<=5) return Array.from({length:total},(_,i)=>i+1)
+  const picked=[...new Set([1,current-1,current,current+1,total])]
+    .filter(n=>n>=1&&n<=total)
+    .sort((a,b)=>a-b)
+  return picked.reduce((acc,n,i)=>{
+    if(i>0&&n-picked[i-1]>1) acc.push(`gap-${n}`)
+    acc.push(n)
+    return acc
+  },[])
+}
 
-function useScrollLock(locked){
+export const Pager=({text,page=1,pageSize=0,total=0,onPageChange,className=''})=>{
+  const totalItems=Math.max(0,Number(total)||0)
+  const size=Math.max(0,Number(pageSize)||0)
+  const pageCount=size>0?Math.max(1,Math.ceil(totalItems/size)):1
+  const current=Math.min(Math.max(1,Number(page)||1),pageCount)
+  const showNav=pageCount>1&&typeof onPageChange==='function'
+
+  return(
+    <div className={cx('flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 pt-4 min-w-0 text-xs text-plum-600 font-medium',className)}>
+      {text&&<span className="min-w-0 break-words leading-relaxed tabular-nums">{text}</span>}
+      {showNav&&(
+        <nav aria-label="Navigasi halaman" className="flex flex-wrap items-center gap-1.5 sm:justify-end shrink-0">
+          <button
+            type="button"
+            onClick={()=>onPageChange(current-1)}
+            disabled={current<=1}
+            aria-label="Halaman sebelumnya"
+            className="grid place-items-center min-w-[44px] min-h-[44px] sm:min-w-[34px] sm:min-h-[34px] rounded-full bg-white border border-line text-plum-800 transition-all duration-150 cursor-pointer hover:border-plum-400 hover:bg-panel disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-line disabled:hover:bg-white"
+          >
+            <ChevronLeft size={15}/>
+          </button>
+          {pageWindow(current,pageCount).map(item=>
+            typeof item==='number'?(
+              <button
+                key={item}
+                type="button"
+                onClick={()=>onPageChange(item)}
+                aria-label={`Halaman ${item}`}
+                aria-current={item===current?'page':undefined}
+                className={cx(
+                  'grid place-items-center min-w-[44px] min-h-[44px] sm:min-w-[34px] sm:min-h-[34px] rounded-full font-bold tabular-nums transition-all duration-150 cursor-pointer',
+                  item===current
+                    ?'bg-plum-800 text-white border border-plum-800 shadow-xs'
+                    :'bg-white text-plum-800 border border-line hover:border-plum-400 hover:bg-panel'
+                )}
+              >
+                {item}
+              </button>
+            ):(
+              <span key={item} aria-hidden="true" className="px-0.5 text-plum-500 select-none">…</span>
+            )
+          )}
+          <button
+            type="button"
+            onClick={()=>onPageChange(current+1)}
+            disabled={current>=pageCount}
+            aria-label="Halaman berikutnya"
+            className="grid place-items-center min-w-[44px] min-h-[44px] sm:min-w-[34px] sm:min-h-[34px] rounded-full bg-white border border-line text-plum-800 transition-all duration-150 cursor-pointer hover:border-plum-400 hover:bg-panel disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-line disabled:hover:bg-white"
+          >
+            <ChevronRight size={15}/>
+          </button>
+        </nav>
+      )}
+    </div>
+  )
+}
+
+export function resetScrollLock(){
+  if(typeof document==='undefined') return
+  document.body.dataset.modalLockCount='0'
+  document.documentElement.style.overflow=''
+  document.body.classList.remove('modal-open')
+}
+
+export function useScrollLock(locked){
   useEffect(()=>{
     if(!locked) return
     const count=Number(document.body.dataset.modalLockCount||0)+1

@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useCallback,useMemo,useState} from 'react'
 import {
   ChevronRight,Boxes,RotateCcw,CheckCircle2,Clock,
   QrCode,ArrowRight,ShieldAlert,AlertTriangle,X,Camera
@@ -7,20 +7,22 @@ import {Card,Btn,Badge,PageHead,Modal} from '../../components/ui.jsx'
 import {QrCodeBox,QrScannerBox,findLoanByQrPayload} from '../../components/QrTools.jsx'
 
 export default function Dashboard({store:{s,up,toast,approveLoan,rejectLoan,confirmHandoverQr},go}){
-  const wait=(s.loans||[]).filter(l=>l.st==='Menunggu')
-  const ready=(s.loans||[]).filter(l=>l.st==='Siap Ambil')
-  const tasks=[...wait.map(l=>({l,kind:'approve'})),...ready.map(l=>({l,kind:'qr'}))]
+  const tasks=useMemo(()=>{
+    const wait=(s.loans||[]).filter(l=>l.st==='Menunggu')
+    const ready=(s.loans||[]).filter(l=>l.st==='Siap Ambil')
+    return [...wait.map(l=>({l,kind:'approve'})),...ready.map(l=>({l,kind:'qr'}))]
+  },[s.loans])
 
   const [qrModal,setQrModal]=useState(null)
   const [scanMode,setScanMode]=useState(false)
   const [rejectModal,setRejectModal]=useState(null)
   const [rejectReason,setRejectReason]=useState('')
 
-  const setStatus=(id,st,note)=>{
+  const setStatus=useCallback((id,st,note)=>{
     up('loans',a=>(a||[]).map(l=>l.id===id?{...l,st,note:note||l.note}:l))
-  }
+  },[up])
 
-  const handleApprove=async(l)=>{
+  const handleApprove=useCallback(async(l)=>{
     if(approveLoan){
       const res=await approveLoan(l)
       if(!res?.ok) return
@@ -28,9 +30,9 @@ export default function Dashboard({store:{s,up,toast,approveLoan,rejectLoan,conf
       setStatus(l.id,'Siap Ambil','Disetujui Laboran • Siap diambil di loket')
     }
     if(toast) toast(`Pengajuan ${l.tool} (${l.who}) berhasil disetujui.`, 'ok', 'Disetujui')
-  }
+  },[approveLoan,setStatus,toast])
 
-  const handleReject=async()=>{
+  const handleReject=useCallback(async()=>{
     if(!rejectModal) return
     const reason=rejectReason.trim()||'Jadwal pemakaian bentrok dengan praktikum modul reguler.'
     if(rejectLoan){
@@ -42,44 +44,20 @@ export default function Dashboard({store:{s,up,toast,approveLoan,rejectLoan,conf
     if(toast) toast(`Pengajuan ${rejectModal.tool} ditolak.`, 'bad', 'Pengajuan Ditolak')
     setRejectModal(null)
     setRejectReason('')
-  }
+  },[rejectModal,rejectReason,rejectLoan,setStatus,toast])
 
-  const handleConfirmQr=async()=>{
+  const handleConfirmQr=useCallback(async()=>{
     if(!qrModal) return
     if(confirmHandoverQr){
       const res=await confirmHandoverQr(qrModal)
       if(!res?.ok) return
-    }else{
-      const dueStr = qrModal.dueDate || '7 Hari Kerja Sesuai SOP'
-      const newRetId = `#RET-2026-${String(45 + (s.returns||[]).length).padStart(3,'0')}`
-      setStatus(qrModal.id,'Dipinjam',`Tenggat: ${dueStr}`)
-      up('loans', a=>(a||[]).map(l=>l.id===qrModal.id?{...l, returnId:newRetId}:l))
-      up('returns', prev=>{
-        const exists = (prev||[]).find(r=>r.loanId===qrModal.id)
-        if(exists) return prev
-        const newRet = {
-          id: newRetId,
-          loanId: qrModal.id,
-          who: qrModal.who,
-          meta: qrModal.meta || 'Mahasiswa PTI',
-          tool: qrModal.tool,
-          code: qrModal.code || '-',
-          qty: `${qrModal.qty||1} Unit`,
-          due: `Tenggat ${dueStr}`,
-          back: 'Sedang Dipinjam (Menunggu Loket)',
-          cond: 'Sedang Dipinjam • Menunggu Scan QR di Loket',
-          st: 'Menunggu',
-          fine: 0
-        }
-        return [newRet, ...(prev||[])]
-      })
     }
     if(toast) toast(`Serah-terima fisik ${qrModal.tool} untuk ${qrModal.who} selesai. Tersinkron ke daftar Pengembalian.`, 'ok', 'Serah-Terima Berhasil')
     setScanMode(false)
     setQrModal(null)
-  }
+  },[confirmHandoverQr,qrModal,toast])
 
-  const handleScanHandover=async(decodedText)=>{
+  const handleScanHandover=useCallback(async(decodedText)=>{
     if(!qrModal) return
     const matched=findLoanByQrPayload(s.loans||[],decodedText)
     const target=matched && matched.st==='Siap Ambil' ? matched : qrModal
@@ -100,19 +78,32 @@ export default function Dashboard({store:{s,up,toast,approveLoan,rejectLoan,conf
     if(toast) toast(`QR terverifikasi! Serah-terima ${target.tool} untuk ${target.who} selesai.`, 'ok', 'Scan Serah-Terima Berhasil')
     setScanMode(false)
     setQrModal(null)
-  }
+  },[confirmHandoverQr,qrModal,s.loans,toast])
 
-  // Stock calculations
-  const totalStock=(s.assets||[]).reduce((sum,a)=>sum+(Number(a.stock)||0),0)
-  const availableAssets=(s.assets||[]).filter(a=>a.st==='Tersedia'||a.st==='Terbatas').length
-  const totalAssets=(s.assets||[]).length
-  const stockPercentage=totalAssets>0?Math.round((availableAssets/totalAssets)*100):0
+  const {totalStock,availableAssets,totalAssets,stockPercentage}=useMemo(()=>{
+    const assets=s.assets||[]
+    const total=assets.reduce((sum,a)=>sum+(Number(a.stock)||0),0)
+    const avail=assets.filter(a=>a.st==='Tersedia'||a.st==='Terbatas').length
+    const count=assets.length
+    return{
+      totalStock:total,
+      availableAssets:avail,
+      totalAssets:count,
+      stockPercentage:count>0?Math.round((avail/count)*100):0
+    }
+  },[s.assets])
 
-  // Return discipline calculations
-  const totalReturns=(s.returns||[]).length
-  const onTimeReturns=(s.returns||[]).filter(r=>r.st==='Selesai'&&Number(r.fine)===0).length
-  const returnPercentage=totalReturns>0?Math.round((onTimeReturns/totalReturns)*100):100
-  const lateReturnsCount=(s.returns||[]).filter(r=>r.st==='Terlambat'||Number(r.fine)>0).length
+  const {onTimeReturns,returnPercentage,lateReturnsCount}=useMemo(()=>{
+    const rets=s.returns||[]
+    const total=rets.length
+    const onTime=rets.filter(r=>r.st==='Selesai'&&Number(r.fine)===0).length
+    const late=rets.filter(r=>r.st==='Terlambat'||Number(r.fine)>0).length
+    return{
+      onTimeReturns:onTime,
+      returnPercentage:total>0?Math.round((onTime/total)*100):100,
+      lateReturnsCount:late
+    }
+  },[s.returns])
 
   return(
     <>
@@ -136,7 +127,7 @@ export default function Dashboard({store:{s,up,toast,approveLoan,rejectLoan,conf
               </span>
             </div>
 
-            <div className="space-y-4 max-h-[540px] overflow-y-auto overscroll-contain pr-1">
+            <div className="space-y-4 lg:max-h-[540px] lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
               {tasks.length===0&&(
                 <div className="text-center py-14 px-4 bg-canvas rounded-2xl border border-line/60">
                   <CheckCircle2 size={36} className="mx-auto text-emerald-600 mb-2.5"/>

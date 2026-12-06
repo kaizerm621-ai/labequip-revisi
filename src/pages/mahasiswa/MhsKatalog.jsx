@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react'
+import {useCallback,useEffect,useMemo,useState} from 'react'
 import {
   MapPin,CheckCircle,AlertTriangle,ArrowRight,Shield,
   Layers,Send,Check,Boxes,Filter,AlertCircle,Info,Calendar
@@ -15,18 +15,20 @@ const availabilityFilters=[
 ]
 
 const toneMap={Tersedia:'ok',Terbatas:'warn',Dipinjam:'bad',Perbaikan:'mute'}
+const PAGE_SIZE=9
 
 export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan:submitLoanStore},go}){
   const [q,setQ]=useState('')
   const [cat,setCat]=useState('Semua')
   const [availFilter,setAvailFilter]=useState('all')
+  const [page,setPage]=useState(1)
   const [activeAsset,setActiveAsset]=useState(null) // Non-modal side drawer
   const [borrowModal,setBorrowModal]=useState(false) // Focused modal
   const [formErrors,setFormErrors]=useState({})
 
   const student=s.auth?.name
-    ? {id_pengguna:s.auth.id_pengguna,name:s.auth.name,nim:s.auth.nim||s.student?.nim||'H0724517',prodi:s.auth.prodi||s.student?.prodi||'Pendidikan Teknologi Informasi'}
-    : (s.student||{id_pengguna:1,name:'Agussalim',nim:'H0724517',prodi:'Pendidikan Teknologi Informasi'})
+    ? {id_pengguna:s.auth.id_pengguna,name:s.auth.name,nim:s.auth.nim||'-',prodi:s.auth.prodi||'Pendidikan Teknologi Informasi'}
+    : {id_pengguna:null,name:'Mahasiswa',nim:'-',prodi:'Pendidikan Teknologi Informasi'}
 
   // Calculate student fine obligation from returns
   const myReturns=(s.returns||[]).filter(r=>
@@ -65,7 +67,17 @@ export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan
     return matchCat && matchQuery && matchAvail
   }),[s.assets,cat,q,availFilter])
 
-  const openDrawer=(asset)=>{
+  const pageCount=Math.max(1,Math.ceil(list.length/PAGE_SIZE))
+  const safePage=Math.min(page,pageCount)
+  const visible=list.slice((safePage-1)*PAGE_SIZE,safePage*PAGE_SIZE)
+  const from=list.length===0?0:(safePage-1)*PAGE_SIZE+1
+  const to=Math.min(safePage*PAGE_SIZE,list.length)
+
+  useEffect(()=>{
+    if(page>pageCount) setPage(pageCount)
+  },[page,pageCount])
+
+  const openDrawer=useCallback((asset)=>{
     setActiveAsset(asset)
     setFormErrors({})
     const defaultIds=(asset.availableUnits||[]).slice(0,1).map(u=>u.id_barang)
@@ -76,26 +88,26 @@ export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan
       purpose:'',
       notes:''
     }))
-  }
+  },[])
 
-  const openBorrowModal=()=>{
+  const openBorrowModal=useCallback(()=>{
     setFormErrors({})
     if(activeAsset){
       const defaultIds=(activeAsset.availableUnits||[]).slice(0,1).map(u=>u.id_barang)
       setForm(prev=>({...prev,qty:1,selectedBarangIds:defaultIds}))
     }
     setBorrowModal(true)
-  }
+  },[activeAsset])
 
-  const handleQtyChange=(rawVal)=>{
+  const handleQtyChange=useCallback((rawVal)=>{
     const num=Math.max(1, parseInt(rawVal,10)||1)
     const avail=activeAsset?.availableUnits||[]
     const nextIds=avail.slice(0, Math.min(num, avail.length)).map(u=>u.id_barang)
     setForm(prev=>({...prev,qty:rawVal,selectedBarangIds:nextIds}))
-    if(formErrors.qty) setFormErrors(prev=>({...prev,qty:''}))
-  }
+    setFormErrors(prev=>(prev.qty?{...prev,qty:''}:prev))
+  },[activeAsset])
 
-  const toggleUnitSelection=(idBarang)=>{
+  const toggleUnitSelection=useCallback((idBarang)=>{
     const qtyNum=Math.max(1, parseInt(form.qty,10)||1)
     setForm(prev=>{
       const current=prev.selectedBarangIds||[]
@@ -110,8 +122,8 @@ export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan
       }
       return {...prev,selectedBarangIds:[...current,idBarang]}
     })
-    if(formErrors.units) setFormErrors(prev=>({...prev,units:''}))
-  }
+    setFormErrors(prev=>(prev.units?{...prev,units:''}:prev))
+  },[form.qty])
 
   const submitLoan=async()=>{
     if(!activeAsset) return
@@ -228,11 +240,12 @@ export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan
     setActiveAsset(null)
   }
 
-  const handleResetFilters=()=>{
+  const handleResetFilters=useCallback(()=>{
     setQ('')
     setCat('Semua')
     setAvailFilter('all')
-  }
+    setPage(1)
+  },[])
 
   return(
     <div className="space-y-6">
@@ -246,7 +259,7 @@ export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan
         <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:items-center justify-between">
           <SearchBox
             value={q}
-            onChange={setQ}
+            onChange={(v)=>{setQ(v);setPage(1)}}
             ariaLabel="Cari katalog alat praktikum"
             ph="Cari nama alat, kode aset (misal: ELK-OSC-001), atau rak..."
           />
@@ -259,7 +272,7 @@ export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan
               {availabilityFilters.map(([k,label])=>(
                 <button
                   key={k}
-                  onClick={()=>setAvailFilter(k)}
+                  onClick={()=>{setAvailFilter(k);setPage(1)}}
                   className={`px-3.5 py-1.5 min-h-[38px] rounded-full text-xs font-bold transition-all duration-150 ease-out cursor-pointer active:scale-[0.98] select-none ${
                     availFilter===k
                       ?'bg-plum-800 text-white shadow-xs hover:bg-plum-900 hover:text-white border border-transparent'
@@ -278,7 +291,7 @@ export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan
           <span className="text-xs font-bold text-plum-500">Kategori:</span>
           <Tabs
             value={cat}
-            onChange={setCat}
+            onChange={(v)=>{setCat(v);setPage(1)}}
             items={cats.map(c=>[c,c==='Semua'?`Semua Kategori (${(s.assets||[]).length})`:c])}
           />
         </div>
@@ -286,7 +299,7 @@ export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan
 
       {/* Grid Cards */}
       <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
-        {list.map(a=>{
+        {visible.map(a=>{
           const isAvailable=a.st==='Tersedia'||a.st==='Terbatas'
           return(
             <Card
@@ -300,11 +313,11 @@ export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan
 
                 {/* Card Content */}
                 <div className="p-5 flex-1 flex flex-col">
-                  <div className="flex items-center justify-between text-xs mb-2">
-                    <span className="font-semibold text-plum-600">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs mb-2 min-w-0">
+                    <span className="font-semibold text-plum-600 min-w-0 break-words">
                       Kondisi Fisik: <span className="text-plum-900 font-bold">{a.cond}</span>
                     </span>
-                    <span className="font-semibold text-plum-500">
+                    <span className="font-semibold text-plum-500 min-w-0 break-words">
                       {a.cat}
                     </span>
                   </div>
@@ -330,11 +343,11 @@ export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan
 
               {/* Card Footer Actions */}
               <div className="p-5 pt-0 mt-auto">
-                <div className="pt-3 border-t border-line/50 flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-plum-800">
+                <div className="pt-3 border-t border-line/50 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0">
+                  <span className="text-xs font-bold text-plum-800 min-w-0 break-words">
                     {isAvailable ? `${a.stock} Unit Siap Dipinjam` : 'Tidak Dapat Dipinjam'}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-plum-700 group-hover:text-plum-900 group-hover:translate-x-0.5 transition">
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-plum-700 group-hover:text-plum-900 group-hover:translate-x-0.5 transition shrink-0">
                     <span>Detail & Spesifikasi</span>
                     <ArrowRight size={14}/>
                   </span>
@@ -354,7 +367,13 @@ export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan
         />
       )}
 
-      <Pager text={`Menampilkan 1–${list.length} dari ${(s.assets||[]).length} aset laboratorium`}/>
+      <Pager
+        text={list.length===0?'Tidak ada aset yang ditampilkan':`Menampilkan ${from}–${to} dari ${list.length} aset laboratorium`}
+        page={safePage}
+        pageSize={PAGE_SIZE}
+        total={list.length}
+        onPageChange={setPage}
+      />
 
       {/* NON-MODAL SIDE DRAWER: Tool Details */}
       <Drawer
@@ -491,12 +510,12 @@ export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan
             )}
 
             {/* Selected Tool Summary Box */}
-            <div className="p-3.5 rounded-xl bg-panel border border-line/60 flex items-center justify-between text-xs">
-              <div>
-                <p className="font-extrabold text-plum-900">{activeAsset.name}</p>
-                <p className="text-plum-600 font-mono text-xs mt-0.5">Kode: {activeAsset.code} • {activeAsset.loc}</p>
+            <div className="p-3.5 rounded-xl bg-panel border border-line/60 flex items-center justify-between gap-3 text-xs">
+              <div className="min-w-0">
+                <p className="font-extrabold text-plum-900 break-words">{activeAsset.name}</p>
+                <p className="text-plum-600 font-mono text-xs mt-0.5 break-words">Kode: {activeAsset.code} • {activeAsset.loc}</p>
               </div>
-              <Badge t="ok">{activeAsset.stock} Unit Tersedia</Badge>
+              <Badge t="ok" className="shrink-0">{activeAsset.stock} Unit Tersedia</Badge>
             </div>
 
             {/* Dates row with inline errors */}
@@ -557,11 +576,11 @@ export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan
             {/* Specific physical unit (id_barang) selection */}
             {(activeAsset.availableUnits||[]).length>0&&(
               <div>
-                <div className="flex justify-between items-center mb-1.5">
+                <div className="flex flex-wrap justify-between items-center gap-x-2 gap-y-1 mb-1.5">
                   <span className="text-xs font-bold text-plum-700">
                     Pilih Unit Fisik ({form.selectedBarangIds.length}/{Math.max(1,parseInt(form.qty,10)||1)} Unit)
                   </span>
-                  <span className="text-xs text-plum-400">Klik kode aset</span>
+                  <span className="text-xs text-plum-500">Klik kode aset</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {activeAsset.availableUnits.map(unit=>{

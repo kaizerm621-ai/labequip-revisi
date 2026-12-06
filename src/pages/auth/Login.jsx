@@ -18,24 +18,10 @@ import {cx} from '../../components/ui.jsx'
   ─ plum-600 #584b59  → aksen mid / teks sekunder aktif
   ─ plum-500 #6b5d6c  → icon muted
   ─ plum-400 #7d737f  → teks muted
-
-  Kredensial demo:
-  ─ Mahasiswa: user 'H0724517' | pass '123'
-  ─ Laboran  : user 'laboran'  | pass '123'
 */
-const CREDS={
-  mahasiswa:{
-    identifiers:['H0724517','agussalim@student.unsulbar.ac.id'],
-    password:'123'
-  },
-  laboran:{
-    identifiers:['laboran','laboran.pti@unsulbar.ac.id','LAB-PTI-01'],
-    password:'123'
-  }
-}
 
 export default function Login({store,onSuccess}){
-  const {authenticate,login,s,toast}=store||{}
+  const {authenticate,toast}=store||{}
 
   useEffect(()=>{
     window.scrollTo(0,0)
@@ -46,13 +32,6 @@ export default function Login({store,onSuccess}){
   const [showPass,setShowPass]=useState(false)
   const [errors,setErrors]=useState({})
   const [loading,setLoading]=useState(false)
-
-  const detectRole=(id,pass)=>{
-    const low=id.trim().toLowerCase()
-    if(CREDS.mahasiswa.identifiers.some(c=>c.toLowerCase()===low)&&pass===CREDS.mahasiswa.password) return 'mahasiswa'
-    if(CREDS.laboran.identifiers.some(c=>c.toLowerCase()===low)&&pass===CREDS.laboran.password)   return 'laboran'
-    return null
-  }
 
   const handleLogin=async(e)=>{
     if(e) e.preventDefault()
@@ -70,39 +49,23 @@ export default function Login({store,onSuccess}){
     setLoading(true)
 
     try{
-      if(authenticate){
-        const res=await authenticate(identifier,password)
+      if(!authenticate){
         setLoading(false)
-        if(!res?.ok){
-          setErrors({form:res?.message||'NIM / Email atau Kata Sandi tidak sesuai. Periksa kembali akun Anda.'})
-          if(toast) toast('NIM / Email atau Kata Sandi tidak sesuai.','bad','Login Gagal')
-          return
-        }
-        if(res.role==='mahasiswa'){
-          if(toast) toast(`Selamat datang, ${res.auth?.name||'Mahasiswa'}!`,'ok','Login Berhasil')
-          if(onSuccess) onSuccess('mahasiswa')
-        }else{
-          if(toast) toast('Selamat datang, Laboran! Anda masuk ke Portal Manajemen Lab.','ok','Login Berhasil')
-          if(onSuccess) onSuccess('laboran')
-        }
+        setErrors({form:'Layanan autentikasi belum siap. Silakan muat ulang halaman.'})
         return
       }
-
+      const res=await authenticate(identifier,password)
       setLoading(false)
-      const role=detectRole(identifier,password)
-      if(!role){
-        setErrors({form:'NIM / Email atau Kata Sandi tidak sesuai. Periksa kembali akun Anda.'})
-        if(toast) toast('NIM / Email atau Kata Sandi tidak sesuai.','bad','Login Gagal')
+      if(!res?.ok){
+        setErrors({form:res?.message||'NIM / Email atau Kata Sandi tidak sesuai. Periksa kembali akun Anda.'})
+        if(toast) toast(res?.message||'NIM / Email atau Kata Sandi tidak sesuai.','bad','Login Gagal')
         return
       }
-      const student=s?.student||{name:'Agussalim',nim:'H0724517',avatar:'AG'}
-      if(role==='mahasiswa'){
-        if(login) login({role:'mahasiswa',name:student.name,nim:student.nim,identifier:identifier.trim(),loggedAt:new Date().toISOString()})
-        if(toast) toast(`Selamat datang, ${student.name}!`,'ok','Login Berhasil')
+      if(res.role==='mahasiswa'){
+        if(toast) toast(`Selamat datang, ${res.auth?.name||'Mahasiswa'}!`,'ok','Login Berhasil')
         if(onSuccess) onSuccess('mahasiswa')
       }else{
-        if(login) login({role:'laboran',name:'Kelompok 2',nip:'LAB-PTI-01',identifier:identifier.trim(),loggedAt:new Date().toISOString()})
-        if(toast) toast('Selamat datang, Laboran! Anda masuk ke Portal Manajemen Lab.','ok','Login Berhasil')
+        if(toast) toast(`Selamat datang, ${res.auth?.name||'Laboran'}! Anda masuk ke Portal Manajemen Lab.`,'ok','Login Berhasil')
         if(onSuccess) onSuccess('laboran')
       }
     }catch{
@@ -124,7 +87,7 @@ export default function Login({store,onSuccess}){
 
   return(
     /* Latar seluruh halaman = canvas LabEquip */
-    <div className="min-h-screen w-full flex flex-col lg:flex-row font-sans bg-canvas selection:bg-plum-900 selection:text-panel">
+    <div className="min-h-dvh w-full flex flex-col lg:flex-row font-sans bg-canvas selection:bg-plum-900 selection:text-panel">
 
       {/* ═══════════════════════════════════════════════════════
           KOLOM KIRI — plum-900 gelap, aksen panel/line LabEquip (order-2 di mobile agar form tampil pertama)

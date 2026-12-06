@@ -1,14 +1,16 @@
-import {useMemo,useState} from 'react'
+import {useCallback,useEffect,useMemo,useState} from 'react'
 import {Plus,MapPin,QrCode,Boxes,Layers,Wrench,RotateCcw} from 'lucide-react'
 import {Card,Badge,Btn,SearchBox,Tabs,PageHead,Pager,Modal,Field,EmptyState,ToolVisualHeader} from '../../components/ui.jsx'
 import {QrCodeBox} from '../../components/QrTools.jsx'
 
 const cats=['Semua','Alat Ukur','Mikrokontroler','Jaringan','Komputer & Proyektor']
 const tone={Tersedia:'ok',Terbatas:'warn',Dipinjam:'bad',Perbaikan:'mute'}
+const PAGE_SIZE=9
 
 export default function Katalog({store:{s,up,toast,createAssetGroup},go}){
   const [q,setQ]=useState('')
   const [cat,setCat]=useState('Semua')
+  const [page,setPage]=useState(1)
   const [add,setAdd]=useState(false)
   const [qrAsset,setQrAsset]=useState(null)
   const [qrUnitCode,setQrUnitCode]=useState('')
@@ -19,6 +21,16 @@ export default function Katalog({store:{s,up,toast,createAssetGroup},go}){
     (cat==='Semua'||a.cat===cat)&&
     (a.name+a.code+(a.unitCodes||[]).join(' ')+a.cat+a.loc).toLowerCase().includes(q.toLowerCase())
   ),[s.assets,cat,q])
+
+  const pageCount=Math.max(1,Math.ceil(list.length/PAGE_SIZE))
+  const safePage=Math.min(page,pageCount)
+  const visible=list.slice((safePage-1)*PAGE_SIZE,safePage*PAGE_SIZE)
+  const from=list.length===0?0:(safePage-1)*PAGE_SIZE+1
+  const to=Math.min(safePage*PAGE_SIZE,list.length)
+
+  useEffect(()=>{
+    if(page>pageCount) setPage(pageCount)
+  },[page,pageCount])
 
   const handleSave=async()=>{
     const newErrors={}
@@ -49,8 +61,7 @@ export default function Katalog({store:{s,up,toast,createAssetGroup},go}){
         st:stockNum>3?'Tersedia':stockNum>0?'Terbatas':'Dipinjam',
         spec:form.spec.trim()||'Spesifikasi standar laboratorium.',
         accessories:['Kabel Power Standard','Buku Petunjuk'],
-        rules:'Patuhi SOP keselamatan kerja laboratorium.',
-        img:`/img/${form.code.trim().toUpperCase()}.jpg`
+        rules:'Patuhi SOP keselamatan kerja laboratorium.'
       }
       up('assets',a=>[newAsset,...(a||[])])
     }
@@ -61,10 +72,11 @@ export default function Katalog({store:{s,up,toast,createAssetGroup},go}){
     setForm({name:'',code:'',loc:'',cat:'Alat Ukur',stock:1,spec:''})
   }
 
-  const handleResetFilter=()=>{
+  const handleResetFilter=useCallback(()=>{
     setQ('')
     setCat('Semua')
-  }
+    setPage(1)
+  },[])
 
   return(
     <>
@@ -82,20 +94,20 @@ export default function Katalog({store:{s,up,toast,createAssetGroup},go}){
       <div className="flex flex-wrap gap-4 items-center justify-between mb-6 bg-white p-4 rounded-card border border-line/70">
         <SearchBox
           value={q}
-          onChange={setQ}
+          onChange={(v)=>{setQ(v);setPage(1)}}
           ariaLabel="Cari katalog aset laboratorium"
           ph="Cari nama alat, kode aset, rak..."
         />
         <Tabs
           value={cat}
-          onChange={setCat}
+          onChange={(v)=>{setCat(v);setPage(1)}}
           items={cats.map(c=>[c,c==='Semua'?`Semua (${(s.assets||[]).length})`:c])}
         />
       </div>
 
       {/* Grid Cards */}
       <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
-        {list.map(a=>{
+        {visible.map(a=>{
           const isRepair=a.st==='Perbaikan'
           const isBorrowed=a.st==='Dipinjam'||a.stock===0
           return(
@@ -105,11 +117,11 @@ export default function Katalog({store:{s,up,toast,createAssetGroup},go}){
                 <ToolVisualHeader asset={a} />
 
                 <div className="p-4 sm:p-5">
-                  <div className="flex justify-between items-center text-xs mb-2">
-                    <span className="font-semibold text-plum-600">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs mb-2 min-w-0">
+                    <span className="font-semibold text-plum-600 min-w-0 break-words">
                       Kondisi Fisik: <b className="text-plum-900">{a.cond}</b>
                     </span>
-                    <span className="font-semibold text-plum-500">
+                    <span className="font-semibold text-plum-500 min-w-0 break-words">
                       {a.cat}
                     </span>
                   </div>
@@ -164,7 +176,13 @@ export default function Katalog({store:{s,up,toast,createAssetGroup},go}){
         />
       )}
 
-      <Pager text={`Menampilkan 1–${list.length} dari ${(s.assets||[]).length} aset laboratorium`}/>
+      <Pager
+        text={list.length===0?'Tidak ada aset yang ditampilkan':`Menampilkan ${from}–${to} dari ${list.length} aset laboratorium`}
+        page={safePage}
+        pageSize={PAGE_SIZE}
+        total={list.length}
+        onPageChange={setPage}
+      />
 
       {/* MODAL TAMBAH ASET */}
       {add&&(

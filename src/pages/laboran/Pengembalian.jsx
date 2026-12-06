@@ -1,8 +1,9 @@
-import {useMemo,useState} from 'react'
+import {useCallback,useMemo,useState} from 'react'
 import {ScanLine,CheckCircle,AlertTriangle,Clock,DollarSign} from 'lucide-react'
 import {Btn,Badge,SearchBox,Tabs,PageHead,Pager,Modal,Field,EmptyState,DeadlineBadge} from '../../components/ui.jsx'
 import {QrScannerBox,findReturnByQrPayload} from '../../components/QrTools.jsx'
 import Table,{Td,Who} from '../../components/Table.jsx'
+import {countWorkingDaysLate} from '../../store.js'
 
 const rp=n=>'Rp '+Number(n||0).toLocaleString('id-ID')
 const tabs=[
@@ -12,37 +13,98 @@ const tabs=[
   ['Selesai','Selesai']
 ]
 
-const T={
-  Selesai:['ok','Selesai (Tuntas)'],
-  Terlambat:['bad','Terlambat / Denda'],
-  Menunggu:['warn','Menunggu Loket']
+const DEFAULT_QC_NOTES={
+  baik:'Kondisi fisik baik dan lengkap',
+  rusak_ringan:'Terdapat kerusakan ringan / cacat kosmetik pada unit atau aksesori',
+  rusak_berat:'Unit mengalami kerusakan berat dan memerlukan servis / perbaikan',
+  hilang:'Unit atau komponen utama dinyatakan hilang saat pengembalian'
+}
+
+const isAutoOrStaleNote=(note)=>{
+  const t=String(note||'').trim()
+  if(!t) return true
+  if(/sedang dipinjam|menunggu scan qr|menunggu pemeriksaan fisik/i.test(t)) return true
+  return Object.values(DEFAULT_QC_NOTES).includes(t)
 }
 
 export default function Pengembalian({store:{s,up,toast,completeReturn}}){
   const [q,setQ]=useState('')
   const [tab,setTab]=useState('all')
   const [activeModal,setActiveModal]=useState(null)
+  const [actualReturnDate,setActualReturnDate]=useState(()=>new Date().toISOString().split('T')[0])
   const [days,setDays]=useState(0)
   const [lost,setLost]=useState(0)
   const [kondisiMasuk,setKondisiMasuk]=useState('baik')
-  const [condNotes,setCondNotes]=useState('Kondisi fisik baik dan lengkap')
+  const [condNotes,setCondNotes]=useState(DEFAULT_QC_NOTES.baik)
   const [scanModal,setScanModal]=useState(false)
 
-  const fineLate=Number(s.settings?.fineLate)||5000
-  const fineLost=Number(s.settings?.fineLost)||150000
+  const fineLate=Number.isFinite(Number(s.settings?.fineLate))?Number(s.settings.fineLate):5000
+  const fineLost=Number.isFinite(Number(s.settings?.fineLost))?Number(s.settings.fineLost):150000
   const totalFine=days*fineLate + lost*fineLost
 
-  const openProcessModal=(ret)=>{
+  const openProcessModal=useCallback((ret)=>{
+    const finished=ret.st==='Selesai'||ret.back?.startsWith('Kembali')
+    const todayIso=new Date().toISOString().split('T')[0]
     setActiveModal(ret)
-    // Check if ret has existing fine or late status
-    const initialDays=Number(ret.fine)>0 ? Math.round(Number(ret.fine)/fineLate) : 0
-    setDays(initialDays)
+
+    if(finished){
+      setActualReturnDate(ret.actualReturnDate||todayIso)
+      setDays(Number(ret.daysLate ?? (fineLate>0?Math.round(Number(ret.fine)/fineLate):0))||0)
+      setLost(Number(ret.lostCount||0))
+      setKondisiMasuk(ret.kondisiMasuk||'baik')
+      setCondNotes(ret.cond||DEFAULT_QC_NOTES.baik)
+      return
+    }
+
+    const dueRef=ret.dueDate||ret.due
+    const autoDays=countWorkingDaysLate(dueRef, new Date(todayIso+'T00:00:00'))
+    setActualReturnDate(todayIso)
+    setDays(autoDays)
     setLost(0)
     setKondisiMasuk('baik')
-    setCondNotes(ret.cond||'Kondisi fisik baik dan lengkap')
+    setCondNotes(isAutoOrStaleNote(ret.cond)?DEFAULT_QC_NOTES.baik:ret.cond)
+  },[fineLate])
+
+  const handleReturnDateChange=(nextDate)=>{
+    setActualReturnDate(nextDate)
+    if(!activeModal || !nextDate) return
+    const dueRef=activeModal.dueDate||activeModal.due
+    const autoDays=countWorkingDaysLate(dueRef, new Date(nextDate+'T00:00:00'))
+    setDays(autoDays)
   }
 
-  const handleFinish=async()=>{
+  const handleConditionChange=(nextCond)=>{
+    setKondisiMasuk(nextCond)
+    const maxUnits=activeModal?.detailLoans?.length||parseInt(activeModal?.qty,10)||1
+    if(nextCond==='rusak_berat'||nextCond==='hilang'){
+      setLost(prev=>(prev>0?Math.min(prev,maxUnits):1))
+    }else{
+      setLost(0)
+    }
+    if(isAutoOrStaleNote(condNotes)){
+      setCondNotes(DEFAULT_QC_NOTES[nextCond]||DEFAULT_QC_NOTES.baik)
+    }
+  }
+
+  const handleLostChange=(rawVal)=>{
+    const maxUnits=activeModal?.detailLoans?.length||parseInt(activeModal?.qty,10)||1
+    const nextLost=Math.max(0,Math.min(maxUnits,parseInt(rawVal,10)||0))
+    setLost(nextLost)
+    if(nextLost>0){
+      const targetCond=(kondisiMasuk==='rusak_berat'||kondisiMasuk==='hilang')?kondisiMasuk:'rusak_berat'
+      setKondisiMasuk(targetCond)
+      if(isAutoOrStaleNote(condNotes)){
+        setCondNotes(DEFAULT_QC_NOTES[targetCond])
+      }
+    }else if(kondisiMasuk==='rusak_berat'||kondisiMasuk==='hilang'){
+      setKondisiMasuk('baik')
+      if(isAutoOrStaleNote(condNotes)){
+        setCondNotes(DEFAULT_QC_NOTES.baik)
+      }
+    }
+  }
+
+  const handleFinish=useCallback(async()=>{
     if(!activeModal) return
     if(completeReturn){
       const res=await completeReturn({
@@ -50,20 +112,25 @@ export default function Pengembalian({store:{s,up,toast,completeReturn}}){
         days,
         lost,
         condNotes,
-        kondisiMasuk: lost>0 ? 'hilang' : kondisiMasuk
+        kondisiMasuk,
+        actualReturnDate
       })
       if(!res?.ok) return
     }else{
       const isLate=totalFine>0||days>0
-      const finalCond=lost>0 ? `${lost} Unit Aksesori Rusak/Hilang` : condNotes.trim()||'Kondisi fisik baik'
+      const finalCond=isAutoOrStaleNote(condNotes)?(DEFAULT_QC_NOTES[kondisiMasuk]||DEFAULT_QC_NOTES.baik):condNotes.trim()
 
       up('returns',a=>(a||[]).map(r=>r.id===activeModal.id?{
         ...r,
         st:'Selesai',
         isLate:isLate,
+        daysLate:days,
+        lostCount:lost,
+        kondisiMasuk,
+        actualReturnDate,
         fine:totalFine,
         cond:finalCond,
-        back:`Kembali ${new Date().toLocaleDateString('id-ID')} (Diverifikasi)`
+        back:`Kembali ${new Date(actualReturnDate+'T00:00:00').toLocaleDateString('id-ID')} (Diverifikasi)`
       }:r))
 
       // T01 / B04: Hubungkan peminjaman terkait saat pengembalian selesai
@@ -72,7 +139,7 @@ export default function Pengembalian({store:{s,up,toast,completeReturn}}){
           ...l,
           st:'Kembali',
           returnId:activeModal.id,
-          note:`Alat telah dikembalikan (${new Date().toLocaleDateString('id-ID')}) • Berita Acara ${activeModal.id}`
+          note:`Alat telah dikembalikan (${new Date(actualReturnDate+'T00:00:00').toLocaleDateString('id-ID')}) • Berita Acara ${activeModal.id}`
         }:l))
       }
     }
@@ -82,15 +149,15 @@ export default function Pengembalian({store:{s,up,toast,completeReturn}}){
     setDays(0)
     setLost(0)
     setKondisiMasuk('baik')
-  }
+  },[activeModal,completeReturn,days,lost,condNotes,kondisiMasuk,actualReturnDate,totalFine,up,toast])
 
-  const handleQuickScanSimulate=(ret)=>{
+  const handleQuickScanSimulate=useCallback((ret)=>{
     setScanModal(false)
     openProcessModal(ret)
     if(toast) toast(`QR Aset ${ret.code} terbaca. Membuka form verifikasi pengembalian.`, 'info', 'QR Terdeteksi')
-  }
+  },[openProcessModal,toast])
 
-  const handleRealScan=(decodedText)=>{
+  const handleRealScan=useCallback((decodedText)=>{
     const matched=findReturnByQrPayload(s.returns||[],decodedText)
     if(!matched){
       if(toast) toast(`Kode QR "${decodedText}" tidak cocok dengan transaksi pengembalian.`, 'bad', 'QR Tidak Ditemukan')
@@ -99,19 +166,23 @@ export default function Pengembalian({store:{s,up,toast,completeReturn}}){
     setScanModal(false)
     openProcessModal(matched)
     if(toast) toast(`QR ${matched.code} (${matched.tool}) terbaca. Membuka verifikasi pengembalian.`, 'ok', 'QR Terdeteksi')
-  }
+  },[s.returns,openProcessModal,toast])
 
   const isTodayReturn=(r)=>{
     return r.st==='Menunggu' || (r.due&&r.due.toLowerCase().includes('hari ini')) || (r.back&&r.back.toLowerCase().includes('hari ini'))
   }
 
-  const countByTab=(k)=>{
-    if(k==='all') return (s.returns||[]).length
-    if(k==='Menunggu') return (s.returns||[]).filter(isTodayReturn).length
-    if(k==='Terlambat') return (s.returns||[]).filter(r=>r.st==='Terlambat'||Number(r.fine)>0).length
-    if(k==='Selesai') return (s.returns||[]).filter(r=>r.st==='Selesai').length
-    return (s.returns||[]).filter(r=>r.st===k).length
-  }
+  const tabCounts=useMemo(()=>{
+    const items=s.returns||[]
+    return {
+      all:items.length,
+      Menunggu:items.filter(isTodayReturn).length,
+      Terlambat:items.filter(r=>r.st==='Terlambat'||Number(r.fine)>0).length,
+      Selesai:items.filter(r=>r.st==='Selesai').length
+    }
+  },[s.returns])
+
+  const countByTab=useCallback((k)=>tabCounts[k]||0,[tabCounts])
 
   const list=useMemo(()=>(s.returns||[]).filter(r=>{
     const matchTab=tab==='all'
@@ -312,6 +383,15 @@ export default function Pengembalian({store:{s,up,toast,completeReturn}}){
               </div>
             )}
 
+            <Field
+              label="Tanggal Kembali Aktual"
+              type="date"
+              value={actualReturnDate}
+              onChange={e=>handleReturnDateChange(e.target.value)}
+              helper={activeModal.dueDate?`Tenggat: ${activeModal.dueDate}`:'Hari keterlambatan dihitung otomatis'}
+              disabled={isFinished}
+            />
+
             <div className="grid grid-cols-2 gap-3">
               <Field
                 label="Hari Keterlambatan"
@@ -327,8 +407,9 @@ export default function Pengembalian({store:{s,up,toast,completeReturn}}){
                 label="Unit Rusak Berat / Hilang"
                 type="number"
                 min="0"
+                max={activeModal.detailLoans?.length||parseInt(activeModal.qty,10)||1}
                 value={lost}
-                onChange={e=>setLost(Math.max(0, parseInt(e.target.value,10)||0))}
+                onChange={e=>handleLostChange(e.target.value)}
                 helper={`Tarif: ${rp(fineLost)}/unit`}
                 disabled={isFinished}
               />
@@ -338,7 +419,7 @@ export default function Pengembalian({store:{s,up,toast,completeReturn}}){
               Kondisi Fisik Masuk
               <select
                 value={kondisiMasuk}
-                onChange={e=>setKondisiMasuk(e.target.value)}
+                onChange={e=>handleConditionChange(e.target.value)}
                 disabled={isFinished}
                 className={`mt-1 w-full rounded-xl border border-line px-3.5 py-2.5 min-h-[44px] text-sm font-medium outline-none text-plum-900 focus:border-plum-600 transition ${isFinished?'bg-panel opacity-70 cursor-not-allowed':'bg-white'}`}
               >
@@ -367,7 +448,7 @@ export default function Pengembalian({store:{s,up,toast,completeReturn}}){
               <div>
                 <p className="font-bold text-plum-700">Total Kompensasi Denda</p>
                 <p className="text-xs text-plum-500">
-                  {days>0?`${days} hari terlambat`:''} {lost>0?`• ${lost} unit hilang`:''} {totalFine===0?'Bebas Denda':''}
+                  {days>0?`${days} hari terlambat`:''} {lost>0?`${days>0?'• ':''}${lost} unit ${kondisiMasuk==='hilang'?'hilang':'rusak berat'}`:''} {totalFine===0?'Bebas Denda':''}
                 </p>
               </div>
               <span className={`text-base font-black ${totalFine>0?'text-rose-700':'text-emerald-700'}`}>
@@ -395,7 +476,7 @@ export default function Pengembalian({store:{s,up,toast,completeReturn}}){
             <QrScannerBox
               onScan={handleRealScan}
               onClose={()=>setScanModal(false)}
-              placeholder="PINJAM:1, #RET-..., atau PTI-OSC-001"
+              placeholder="PINJAM:1, #RET-..., atau ELK-OSC-001"
               helperText="Pindai tiket QR peminjaman / label QR aset dengan kamera, atau masukkan kode manual."
             />
 

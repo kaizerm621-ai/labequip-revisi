@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react'
+import {useCallback,useMemo,useState} from 'react'
 import {
   QrCode,ChevronDown,ChevronUp,Calendar,Clock,MapPin,Info,CheckCircle2,
   Boxes,Trash2,Wrench,Copy,Check
@@ -39,8 +39,8 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast,cancelL
   const [copied,setCopied]=useState(false)
 
   const student=s.auth?.name
-    ? {id_pengguna:s.auth.id_pengguna,name:s.auth.name,nim:s.auth.nim||s.student?.nim||'H0724517',prodi:s.auth.prodi||s.student?.prodi||'Pendidikan Teknologi Informasi'}
-    : (s.student||{id_pengguna:1,name:'Agussalim',nim:'H0724517',prodi:'Pendidikan Teknologi Informasi'})
+    ? {id_pengguna:s.auth.id_pengguna,name:s.auth.name,nim:s.auth.nim||'-',prodi:s.auth.prodi||'Pendidikan Teknologi Informasi'}
+    : {id_pengguna:null,name:'Mahasiswa',nim:'-',prodi:'Pendidikan Teknologi Informasi'}
 
   // Filter personal loans for student
   const myLoans=useMemo(()=>(s.loans||[]).filter(l=>
@@ -57,24 +57,29 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast,cancelL
     return matchTab&&matchQ
   }),[myLoans,tab,q])
 
-  const toggleExpand=(id)=>{
+  const toggleExpand=useCallback((id)=>{
     setExpandedId(prev=>(prev===id?null:id))
-  }
+  },[])
 
-  const countByTab=(k)=>{
-    if(k==='all') return myLoans.length
-    return myLoans.filter(l=>l.st===k).length
-  }
+  const tabCounts=useMemo(()=>{
+    const map={all:myLoans.length}
+    for(const l of myLoans){
+      map[l.st]=(map[l.st]||0)+1
+    }
+    return map
+  },[myLoans])
 
-  const handleCopyId=(idStr)=>{
+  const countByTab=useCallback((k)=>tabCounts[k]||0,[tabCounts])
+
+  const handleCopyId=useCallback((idStr)=>{
     navigator.clipboard?.writeText(idStr)
     setCopied(true)
     if(toast) toast(`ID ${idStr} disalin ke papan klip.`, 'info')
     setTimeout(()=>setCopied(false),2000)
-  }
+  },[toast])
 
   // Cancel Loan Action (only for 'Menunggu')
-  const cancelLoan=async(loan)=>{
+  const cancelLoan=useCallback(async(loan)=>{
     if(confirm(`Batalkan pengajuan peminjaman untuk "${loan.tool}" (${loan.qty} unit)?`)){
       if(cancelLoanStore){
         const res=await cancelLoanStore(loan,student)
@@ -106,7 +111,7 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast,cancelL
 
       if(toast) toast(`Pengajuan ${loan.tool} berhasil dibatalkan.`, 'info', 'Dibatalkan')
     }
-  }
+  },[cancelLoanStore,student,up,addNotification,toast])
 
   return(
     <div className="space-y-6">

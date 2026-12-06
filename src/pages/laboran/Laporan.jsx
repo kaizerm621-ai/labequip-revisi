@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useCallback,useMemo,useState} from 'react'
 import {Plus,Wrench,CheckCircle2,AlertTriangle,Clock} from 'lucide-react'
 import {Btn,Badge,SearchBox,Tabs,PageHead,Pager,Modal,Field,EmptyState} from '../../components/ui.jsx'
 import Table,{Td,Who} from '../../components/Table.jsx'
@@ -106,16 +106,22 @@ export default function Laporan({store:{s,up,toast,createReport,updateReportProg
     setActiveReport(null)
   }
 
-  const countByTab=(k)=>{
-    if(k==='all') return (s.reports||[]).length
-    return (s.reports||[]).filter(r=>r.st===k).length
-  }
+  const tabCounts=useMemo(()=>{
+    const all=s.reports||[]
+    const map={all:all.length,Perbaikan:0,Proses:0,Selesai:0}
+    for(const r of all){
+      if(map[r.st]!==undefined) map[r.st]++
+    }
+    return map
+  },[s.reports])
 
-  const list=(s.reports||[]).filter(r=>{
+  const countByTab=useCallback((k)=>tabCounts[k]??0,[tabCounts])
+
+  const list=useMemo(()=>(s.reports||[]).filter(r=>{
     const matchTab=tab==='all'||r.st===tab
     const matchQ=(r.tool+r.code+r.who+r.id+(r.issue||'')+(r.progress||'')).toLowerCase().includes(q.toLowerCase())
     return matchTab&&matchQ
-  })
+  }),[s.reports,tab,q])
 
   return(
     <>

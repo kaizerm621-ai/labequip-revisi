@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react'
+import {useCallback,useMemo,useState} from 'react'
 import {Plus,QrCode,ScanLine,Camera,Check,X,Clock,AlertCircle} from 'lucide-react'
 import {Btn,Badge,SearchBox,Tabs,PageHead,Pager,Modal,Field,EmptyState,DeadlineBadge} from '../../components/ui.jsx'
 import {QrCodeBox,QrScannerBox,findLoanByQrPayload} from '../../components/QrTools.jsx'
@@ -42,11 +42,11 @@ export default function Peminjaman({store:{s,up,toast,approveLoan,rejectLoan,con
   const [form,setForm]=useState({who:'',nim:'',tool:'',selectedBarangIds:[],qty:1,dueDate:''})
   const [errors,setErrors]=useState({})
 
-  const setStatus=(id,st,note)=>{
+  const setStatus=useCallback((id,st,note)=>{
     up('loans',a=>(a||[]).map(l=>l.id===id?{...l,st,note:note||l.note}:l))
-  }
+  },[up])
 
-  const handleApprove=async(l)=>{
+  const handleApprove=useCallback(async(l)=>{
     if(approveLoan){
       const res=await approveLoan(l)
       if(!res?.ok) return
@@ -54,9 +54,9 @@ export default function Peminjaman({store:{s,up,toast,approveLoan,rejectLoan,con
       setStatus(l.id,'Siap Ambil','Disetujui Laboran • Siap diambil di loket')
     }
     if(toast) toast(`Pengajuan ${l.tool} (${l.who}) telah disetujui.`, 'ok', 'Disetujui')
-  }
+  },[approveLoan,setStatus,toast])
 
-  const handleReject=async()=>{
+  const handleReject=useCallback(async()=>{
     if(!rejectModal) return
     const reason=rejectReason.trim()||'Jadwal bertabrakan dengan modul praktikum reguler.'
     if(rejectLoan){
@@ -68,9 +68,9 @@ export default function Peminjaman({store:{s,up,toast,approveLoan,rejectLoan,con
     if(toast) toast(`Pengajuan ${rejectModal.tool} ditolak.`, 'bad', 'Pengajuan Ditolak')
     setRejectModal(null)
     setRejectReason('')
-  }
+  },[rejectModal,rejectReason,rejectLoan,setStatus,toast])
 
-  const handleConfirmQr=async()=>{
+  const handleConfirmQr=useCallback(async()=>{
     if(!qrModal) return
     if(confirmHandoverQr){
       const res=await confirmHandoverQr(qrModal)
@@ -103,9 +103,9 @@ export default function Peminjaman({store:{s,up,toast,approveLoan,rejectLoan,con
     if(toast) toast(`Serah-terima fisik ${qrModal.tool} selesai. Status diubah ke Sedang Dipinjam & terdaftar di antrean Pengembalian.`, 'ok', 'Verifikasi Berhasil')
     setScanMode(false)
     setQrModal(null)
-  }
+  },[qrModal,confirmHandoverQr,s.returns,setStatus,up,toast])
 
-  const handleLoketScan=async(decodedText)=>{
+  const handleLoketScan=useCallback(async(decodedText)=>{
     const matched=findLoanByQrPayload(s.loans||[],decodedText)
     if(!matched){
       if(toast) toast(`QR "${decodedText}" tidak ditemukan dalam data peminjaman.`, 'bad', 'QR Tidak Cocok')
@@ -125,11 +125,14 @@ export default function Peminjaman({store:{s,up,toast,approveLoan,rejectLoan,con
     setLoketScanModal(false)
     setScanMode(false)
     setQrModal(null)
-  }
+  },[s.loans,confirmHandoverQr,toast])
 
-  const availableUnitsList=(s.assets||[]).flatMap(a=>(a.availableUnits||[]).map(u=>({...u,groupName:a.name})))
+  const availableUnitsList=useMemo(
+    ()=>(s.assets||[]).flatMap(a=>(a.availableUnits||[]).map(u=>({...u,groupName:a.name}))),
+    [s.assets]
+  )
 
-  const handleAddManual=async()=>{
+  const handleAddManual=useCallback(async()=>{
     const newErrors={}
     if(!form.who.trim()) newErrors.who='Nama peminjam wajib diisi.'
     if(!form.nim.trim()) newErrors.nim='NIM peminjam wajib diisi.'
@@ -175,12 +178,18 @@ export default function Peminjaman({store:{s,up,toast,approveLoan,rejectLoan,con
     if(toast) toast(`Peminjaman manual untuk ${form.who} berhasil dicatat.`, 'ok', 'Tersimpan')
     setMan(false)
     setForm({who:'',nim:'',tool:'',selectedBarangIds:[],qty:1,dueDate:''})
-  }
+  },[form,createManualLoan,up,toast])
 
-  const countByTab=(k)=>{
-    if(k==='all') return (s.loans||[]).length
-    return (s.loans||[]).filter(l=>l.st===k).length
-  }
+  const tabCounts=useMemo(()=>{
+    const loans=s.loans||[]
+    const map={all:loans.length}
+    for(const l of loans){
+      map[l.st]=(map[l.st]||0)+1
+    }
+    return map
+  },[s.loans])
+
+  const countByTab=useCallback((k)=>tabCounts[k]||0,[tabCounts])
 
   const list=useMemo(()=>(s.loans||[]).filter(l=>{
     const matchTab=tab==='all'||l.st===tab
@@ -501,7 +510,7 @@ export default function Peminjaman({store:{s,up,toast,approveLoan,rejectLoan,con
           <QrScannerBox
             onScan={handleLoketScan}
             onClose={()=>setLoketScanModal(false)}
-            placeholder="PINJAM:1 atau PTI-OSC-001"
+            placeholder="PINJAM:1 atau ELK-OSC-001"
             helperText="Arahkan kamera ke tiket QR mahasiswa (PINJAM:ID) atau ketik kode secara manual."
           />
         </Modal>

@@ -10,8 +10,8 @@ import {calculateStudentFine} from '../../store.js'
 
 export default function MhsBeranda({store:{s,toast},go}){
   const student=s.auth?.name
-    ? {id_pengguna:s.auth.id_pengguna,name:s.auth.name,nim:s.auth.nim||s.student?.nim||'H0724517',prodi:s.auth.prodi||s.student?.prodi||'Pendidikan Teknologi Informasi'}
-    : (s.student||{id_pengguna:1,name:'Agussalim',nim:'H0724517',prodi:'Pendidikan Teknologi Informasi'})
+    ? {id_pengguna:s.auth.id_pengguna,name:s.auth.name,nim:s.auth.nim||'-',prodi:s.auth.prodi||'Pendidikan Teknologi Informasi'}
+    : {id_pengguna:null,name:'Mahasiswa',nim:'-',prodi:'Pendidikan Teknologi Informasi'}
 
   const [qrModal,setQrModal]=useState(null)
   const [copied,setCopied]=useState(false)
@@ -174,7 +174,7 @@ export default function MhsBeranda({store:{s,toast},go}){
               </Btn>
             </div>
           ):(
-            <div className="space-y-4 max-h-[540px] overflow-y-auto overscroll-contain pr-1">
+            <div className="space-y-4 lg:max-h-[540px] lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
               {activeLoans.map(loan=>{
                 const asset=(s.assets||[]).find(a=>a.code===loan.code||(a.unitCodes&&a.unitCodes.includes(loan.code)))
                 const isReady=loan.st==='Siap Ambil'
