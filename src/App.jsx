@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { useStore } from './store.js'
 import { cx, Btn, Badge, ToastContainer, PageSkeleton, ConfirmModal, useScrollLock, resetScrollLock } from './components/ui.jsx'
+import PwaInstallBanner from './components/PwaInstallBanner.jsx'
 
 // Auth Pages
 import Login from './pages/auth/Login.jsx'
@@ -171,10 +172,10 @@ export default function App() {
   )
   const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications])
 
+  let content
   if (store.authChecking) {
-    return (
+    content = (
       <div className="min-h-dvh grid place-items-center bg-canvas text-plum-900 p-6">
-        <ToastContainer toasts={store.toasts} onDismiss={store.dismissToast} />
         <div className="text-center space-y-2">
           <div className="w-10 h-10 mx-auto rounded-2xl bg-plum-900 text-panel grid place-items-center font-black text-lg shadow-soft animate-pulse">
             L
@@ -183,39 +184,31 @@ export default function App() {
         </div>
       </div>
     )
-  }
-
-  // If not authenticated or on 'login' page, render Login view standalone
-  if (!isVerifiedAuth || page === 'login') {
-    return (
-      <>
-        <ToastContainer toasts={store.toasts} onDismiss={store.dismissToast} />
-        <Login
-          store={store}
-          onSuccess={(loggedRole) => {
-            if (loggedRole === 'mahasiswa') {
-              go('m-beranda')
-            } else {
-              go('dashboard')
-            }
-          }}
-        />
-      </>
+  } else if (!isVerifiedAuth || page === 'login') {
+    content = (
+      <Login
+        store={store}
+        onSuccess={(loggedRole) => {
+          if (loggedRole === 'mahasiswa') {
+            go('m-beranda')
+          } else {
+            go('dashboard')
+          }
+        }}
+      />
     )
-  }
+  } else {
+    const Page = pages[page] || (isMhs ? MhsBeranda : Dashboard)
+    const navList = isMhs ? mahasiswaNav : laboranNav
+    const student = {
+      id_pengguna: auth.id_pengguna,
+      name: auth.name || 'Mahasiswa',
+      nim: auth.nim || '-',
+      avatar: auth.avatar || 'PT'
+    }
 
-  const Page = pages[page] || (isMhs ? MhsBeranda : Dashboard)
-  const navList = isMhs ? mahasiswaNav : laboranNav
-  const student = {
-    id_pengguna: auth.id_pengguna,
-    name: auth.name || 'Mahasiswa',
-    nim: auth.nim || '-',
-    avatar: auth.avatar || 'PT'
-  }
-
-  return (
-    <div className="min-h-dvh lg:flex bg-canvas">
-      <ToastContainer toasts={store.toasts} onDismiss={store.dismissToast} />
+    content = (
+      <div className="min-h-dvh lg:flex bg-canvas">
       {/* SIDEBAR NAVIGATION
           ─ Mobile:  fixed fullscreen overlay (slide-in dari kiri)
           ─ Desktop: sticky top-0, h-screen, overflow-y-auto agar menu
@@ -460,5 +453,14 @@ export default function App() {
         onClose={() => setLogoutConfirmOpen(false)}
       />
     </div>
+    )
+  }
+
+  return (
+    <>
+      <ToastContainer toasts={store.toasts} onDismiss={store.dismissToast} />
+      {content}
+      {!store.authChecking && <PwaInstallBanner />}
+    </>
   )
 }
