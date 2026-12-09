@@ -179,17 +179,17 @@ export default function PwaInstallBanner() {
   return (
     <aside
       aria-label="Install aplikasi LabEquip"
-      className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-xl pointer-events-none"
+      className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-1.5rem)] sm:w-auto sm:min-w-[420px] max-w-xl pointer-events-none"
     >
       <div
         className={cx(
-          'pointer-events-auto bg-white/95 backdrop-blur-md border border-line/80 rounded-2xl shadow-2xl p-3.5 sm:p-4 flex items-center gap-3.5 transition-all duration-200 ease-out',
+          'pointer-events-auto bg-white/95 backdrop-blur-md border border-line/80 rounded-2xl shadow-2xl p-3 sm:p-4 flex items-center gap-2.5 sm:gap-3.5 transition-all duration-200 ease-out',
           visible
             ? 'opacity-100 translate-y-0'
             : 'opacity-0 translate-y-2'
         )}
       >
-        <div className="w-11 h-11 rounded-xl bg-panel/70 border border-line/60 p-1.5 shrink-0 flex items-center justify-center">
+        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-panel/70 border border-line/60 p-1.5 shrink-0 flex items-center justify-center">
           <img
             src="/img/pwa-192x192.png"
             alt="Ikon LabEquip"
@@ -204,17 +204,17 @@ export default function PwaInstallBanner() {
           <p className="text-xs sm:text-sm font-extrabold text-plum-900 leading-tight">
             Install LabEquip
           </p>
-          <p className="text-[11px] sm:text-xs font-medium text-plum-600 leading-snug mt-0.5">
+          <p className="text-[11px] sm:text-xs font-medium text-plum-600 leading-snug mt-0.5 line-clamp-2">
             Buka katalog, status pinjam, dan tiket QR lab lebih praktis dari layar perangkat.
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <Btn
             type="button"
             onClick={promptInstall}
             disabled={installing || closing}
-            className="px-3.5 py-2 min-h-[36px] text-xs shadow-xs"
+            className="px-3 sm:px-3.5 py-2 min-h-[34px] sm:min-h-[36px] text-[11px] sm:text-xs shadow-xs"
           >
             <Download size={13} />
             <span>{installing ? 'Memproses...' : 'Install'}</span>
@@ -225,7 +225,7 @@ export default function PwaInstallBanner() {
             disabled={installing || closing}
             aria-label="Tutup banner install LabEquip"
             title="Tutup"
-            className="w-8 h-8 rounded-full grid place-items-center text-plum-400 hover:text-plum-900 hover:bg-panel transition-colors duration-150 cursor-pointer disabled:opacity-50"
+            className="w-7 h-7 sm:w-8 sm:h-8 rounded-full grid place-items-center text-plum-400 hover:text-plum-900 hover:bg-panel transition-colors duration-150 cursor-pointer disabled:opacity-50"
           >
             <X size={16} />
           </button>
