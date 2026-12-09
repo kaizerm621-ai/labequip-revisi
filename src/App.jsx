@@ -5,7 +5,7 @@ import {
   CheckCircle2, Clock, AlertTriangle, X, ArrowRight, Check
 } from 'lucide-react'
 import { useStore } from './store.js'
-import { cx, Btn, Badge, ToastContainer, PageSkeleton, useScrollLock, resetScrollLock } from './components/ui.jsx'
+import { cx, Btn, Badge, ToastContainer, PageSkeleton, ConfirmModal, useScrollLock, resetScrollLock } from './components/ui.jsx'
 
 // Auth Pages
 import Login from './pages/auth/Login.jsx'
@@ -65,6 +65,8 @@ export default function App() {
   const [page, setPage] = useState(() => location.hash.slice(1) || defaultPage)
   const [open, setOpen] = useState(false)
   const [showNotifs, setShowNotifs] = useState(false)
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
+  const [loggingOut, setLoggingOut] = useState(false)
   const notifRef = useRef(null)
 
   // Kunci scroll latar hanya saat drawer menu mobile terbuka
@@ -145,14 +147,23 @@ export default function App() {
     resetScrollLock()
   }, [])
 
-  // Handle Logout (Single Entry back to Login)
-  const handleLogout = useCallback(async () => {
-    if (confirm('Keluar dari sesi akun Anda dan kembali ke Halaman Login?')) {
+  // Handle Logout (Single Entry back to Login via custom ConfirmModal)
+  const handleLogout = useCallback(() => {
+    setLogoutConfirmOpen(true)
+  }, [])
+
+  const confirmLogout = useCallback(async () => {
+    if (loggingOut) return
+    setLoggingOut(true)
+    try {
       await store.logout()
+      setLogoutConfirmOpen(false)
       if (store.toast) store.toast('Sesi akun Anda telah keluar.', 'info', 'Logout Berhasil')
       go('login')
+    } finally {
+      setLoggingOut(false)
     }
-  }, [go, store])
+  }, [go, loggingOut, store])
 
   const notifications = useMemo(
     () => (store.s.notifications || []).filter((n) => (isMhs ? n.target === 'mahasiswa' : n.target === 'laboran')),
@@ -435,6 +446,19 @@ export default function App() {
           <Page store={store} go={go} />
         </Suspense>
       </main>
+
+      <ConfirmModal
+        isOpen={logoutConfirmOpen}
+        title="Keluar dari Sesi Akun"
+        message="Apakah Anda yakin ingin keluar dari sesi LabEquip saat ini dan kembali ke Halaman Login?"
+        confirmText="Ya, Keluar"
+        cancelText="Batal"
+        variant="bad"
+        loading={loggingOut}
+        loadingText="Keluar..."
+        onConfirm={confirmLogout}
+        onClose={() => setLogoutConfirmOpen(false)}
+      />
     </div>
   )
 }

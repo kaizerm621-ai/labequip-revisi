@@ -234,6 +234,70 @@ export function Modal({title,onClose,footer,children,maxWidth='max-w-md'}){
   return typeof document!=='undefined' ? createPortal(content, document.body) : content
 }
 
+export function ConfirmModal({
+  isOpen,
+  title='Konfirmasi Tindakan',
+  message,
+  detail=null,
+  confirmText='Ya, Lanjutkan',
+  cancelText='Batal',
+  variant='bad',
+  loading=false,
+  loadingText='Memproses...',
+  onConfirm,
+  onClose
+}){
+  if(!isOpen) return null
+  const Icon=variant==='bad'?AlertTriangle:Info
+  const iconWrapClass=variant==='bad'
+    ?'bg-rose-100 text-rose-700 border-rose-200'
+    :'bg-panel text-plum-800 border-line'
+
+  return(
+    <Modal
+      title={title}
+      onClose={()=>{if(!loading&&onClose) onClose()}}
+      maxWidth="max-w-md"
+      footer={
+        <div className="flex gap-3">
+          <Btn
+            v="ghost"
+            className="flex-1 min-h-[44px]"
+            disabled={loading}
+            onClick={()=>{if(!loading&&onClose) onClose()}}
+          >
+            {cancelText}
+          </Btn>
+          <Btn
+            v={variant}
+            className="flex-1 min-h-[44px]"
+            disabled={loading}
+            onClick={onConfirm}
+          >
+            {loading?loadingText:confirmText}
+          </Btn>
+        </div>
+      }
+    >
+      <div className="flex items-start gap-3.5">
+        <div className={cx('w-10 h-10 rounded-2xl border grid place-items-center shrink-0 mt-0.5',iconWrapClass)}>
+          <Icon size={20}/>
+        </div>
+        <div className="min-w-0 flex-1 space-y-2.5">
+          <p className="text-[0.84rem] font-medium text-plum-800 leading-relaxed">
+            {message}
+          </p>
+          {detail&&(
+            <div className="p-3 rounded-xl bg-white border border-line/70 text-xs text-plum-700">
+              {detail}
+            </div>
+          )}
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
 export function Drawer({isOpen,onClose,title,subtitle,badge,footer,children}){
   useScrollLock(Boolean(isOpen))
 

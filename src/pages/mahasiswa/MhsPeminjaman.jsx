@@ -3,7 +3,7 @@ import {
   QrCode,ChevronDown,ChevronUp,Calendar,Clock,MapPin,Info,CheckCircle2,
   Boxes,Trash2,Wrench,Copy,Check
 } from 'lucide-react'
-import {Badge,Btn,SearchBox,Tabs,PageHead,Pager,Modal,ToolThumbnail,EmptyState,DeadlineBadge,ListRowsSkeleton} from '../../components/ui.jsx'
+import {Badge,Btn,SearchBox,Tabs,PageHead,Pager,Modal,ConfirmModal,ToolThumbnail,EmptyState,DeadlineBadge,ListRowsSkeleton} from '../../components/ui.jsx'
 import {QrCodeBox} from '../../components/QrTools.jsx'
 
 const tabs=[
@@ -36,6 +36,8 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast,cancelL
   const [tab,setTab]=useState('all')
   const [expandedId,setExpandedId]=useState(null) // Non-modal inline expandable
   const [qrTicket,setQrTicket]=useState(null) // Focused QR modal
+  const [cancelTarget,setCancelTarget]=useState(null)
+  const [canceling,setCanceling]=useState(false)
   const [copied,setCopied]=useState(false)
 
   const student=useMemo(()=>s.auth?.name
@@ -89,9 +91,16 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast,cancelL
     setTimeout(()=>setCopied(false),2000)
   },[toast])
 
-  // Cancel Loan Action (only for 'Menunggu')
-  const cancelLoan=useCallback(async(loan)=>{
-    if(confirm(`Batalkan pengajuan peminjaman untuk "${loan.tool}" (${loan.qty} unit)?`)){
+  // Cancel Loan Action (only for 'Menunggu', via custom ConfirmModal)
+  const cancelLoan=useCallback((loan)=>{
+    setCancelTarget(loan)
+  },[])
+
+  const confirmCancelLoan=useCallback(async()=>{
+    if(!cancelTarget||canceling) return
+    const loan=cancelTarget
+    setCanceling(true)
+    try{
       if(cancelLoanStore){
         const res=await cancelLoanStore(loan,student)
         if(!res?.ok) return
@@ -121,8 +130,11 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast,cancelL
       }
 
       if(toast) toast(`Pengajuan ${loan.tool} berhasil dibatalkan.`, 'info', 'Dibatalkan')
+      setCancelTarget(null)
+    }finally{
+      setCanceling(false)
     }
-  },[cancelLoanStore,student,up,addNotification,toast])
+  },[cancelTarget,canceling,cancelLoanStore,student,up,addNotification,toast])
 
   return(
     <div className="space-y-6">
@@ -425,6 +437,26 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast,cancelL
           </div>
         </Modal>
       )}
+
+      {/* MODAL KONFIRMASI PEMBATALAN PENGAJUAN */}
+      <ConfirmModal
+        isOpen={Boolean(cancelTarget)}
+        title="Batalkan Pengajuan Peminjaman"
+        message="Apakah Anda yakin ingin membatalkan pengajuan peminjaman alat praktikum ini? Unit yang dipesan akan dikembalikan ke stok katalog."
+        detail={cancelTarget&&(
+          <div className="space-y-1">
+            <p className="font-bold text-plum-900">{cancelTarget.tool} ({cancelTarget.qty} Unit)</p>
+            <p className="font-mono text-plum-600">Kode: {cancelTarget.code} • #PINJAM-{String(cancelTarget.id).slice(-4)}</p>
+          </div>
+        )}
+        confirmText="Ya, Batalkan"
+        cancelText="Kembali"
+        variant="bad"
+        loading={canceling}
+        loadingText="Membatalkan..."
+        onConfirm={confirmCancelLoan}
+        onClose={()=>setCancelTarget(null)}
+      />
     </div>
   )
 }
