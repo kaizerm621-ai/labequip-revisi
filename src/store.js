@@ -425,13 +425,6 @@ export function useStore() {
     dbError,
     toasts,
     toast,
-    dismissToast,
-    reset: async () => {
-      try {
-        localStorage.removeItem(PREFS_KEY)
-        localStorage.removeItem('labequip.v1')
-      } catch {}
-      await logout()
-    }
+    dismissToast
   }
 }

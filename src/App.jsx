@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   LayoutGrid, Package, ArrowLeftRight, Undo2, Wrench, Settings,
-  LogOut, Bell, Menu, RotateCcw, Shield, History, GraduationCap,
+  LogOut, Bell, Menu, Shield, History, GraduationCap,
   CheckCircle2, Clock, AlertTriangle, X, ArrowRight, Check
 } from 'lucide-react'
 import { useStore } from './store.js'
@@ -258,20 +258,6 @@ export default function App() {
 
           {/* FOOTER ACTIONS — tempelkan ke bawah dalam scroll-container */}
           <div className="border-t border-line/60 pt-4 space-y-1.5 mt-auto">
-            {!isMhs && (
-              <button
-                onClick={async () => {
-                  if (confirm('Keluar dan bersihkan preferensi tampilan lokal?')) {
-                    await store.reset()
-                    if (store.toast) store.toast('Preferensi lokal dibersihkan dan sesi ditutup.', 'ok', 'Reset Berhasil')
-                    go('login')
-                  }
-                }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-plum-600 hover:text-plum-900 hover:bg-white/60 rounded-lg transition cursor-pointer"
-              >
-                <RotateCcw size={14} /> Reset Preferensi Lokal
-              </button>
-            )}
             <button
               onClick={handleLogout}
               className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"

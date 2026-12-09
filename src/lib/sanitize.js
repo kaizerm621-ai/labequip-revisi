@@ -31,7 +31,7 @@ export function sanitizeQrInput(value, maxLen = 80) {
 
 export function isValidIsoDate(str) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(str || ''))) return false
-  const d = new Date(str + 'T00:00:00')
+  const d = new Date(str + 'T00:00:00Z')
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === str
 }
 
