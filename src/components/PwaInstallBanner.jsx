@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Download, X } from 'lucide-react'
-import { Btn } from './ui.jsx'
+import { Btn, cx } from './ui.jsx'
 
 const PWA_DISMISS_KEY = 'labequip.pwa.dismissed.v1'
+const TRANSITION_MS = 300
 
 function checkStandaloneMode() {
   if (typeof window === 'undefined') return false
@@ -91,15 +92,70 @@ export function usePwaInstall() {
 
 export default function PwaInstallBanner() {
   const { canShow, installing, promptInstall, dismissBanner } = usePwaInstall()
+  const [mounted, setMounted] = useState(false)
+  const [visible, setVisible] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const exitTimerRef = useRef(null)
+  const rafRef = useRef(null)
 
-  if (!canShow) return null
+  useEffect(() => {
+    if (canShow && !closing) {
+      if (exitTimerRef.current) {
+        clearTimeout(exitTimerRef.current)
+        exitTimerRef.current = null
+      }
+      setMounted(true)
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = requestAnimationFrame(() => {
+          setVisible(true)
+        })
+      })
+    } else if (!canShow && mounted) {
+      setVisible(false)
+      if (exitTimerRef.current) clearTimeout(exitTimerRef.current)
+      exitTimerRef.current = setTimeout(() => {
+        setMounted(false)
+        setClosing(false)
+        exitTimerRef.current = null
+      }, TRANSITION_MS)
+    }
+  }, [canShow, closing, mounted])
+
+  useEffect(() => {
+    return () => {
+      if (exitTimerRef.current) clearTimeout(exitTimerRef.current)
+      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+    }
+  }, [])
+
+  const handleClose = useCallback(() => {
+    if (installing || closing) return
+    setClosing(true)
+    setVisible(false)
+    if (exitTimerRef.current) clearTimeout(exitTimerRef.current)
+    exitTimerRef.current = setTimeout(() => {
+      exitTimerRef.current = null
+      dismissBanner()
+      setMounted(false)
+      setClosing(false)
+    }, TRANSITION_MS)
+  }, [closing, dismissBanner, installing])
+
+  if (!mounted) return null
 
   return (
     <aside
       aria-label="Pasang aplikasi LabEquip"
-      className="fixed bottom-3 inset-x-3 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-[376px] z-30 pointer-events-none"
+      className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[92%] max-w-md pointer-events-none"
     >
-      <div className="pointer-events-auto bg-white/95 backdrop-blur-md border border-line/80 rounded-2xl shadow-2xl p-3.5 flex items-center gap-3">
+      <div
+        className={cx(
+          'pointer-events-auto bg-white/95 backdrop-blur-md border border-line/80 rounded-2xl shadow-2xl p-3.5 sm:p-4 flex items-center gap-3 origin-center transition-all duration-300 ease-out',
+          visible
+            ? 'opacity-100 scale-100 translate-y-0'
+            : 'opacity-0 scale-95 translate-y-2'
+        )}
+      >
         <div className="w-11 h-11 rounded-xl bg-panel/70 border border-line/60 p-1.5 shrink-0 flex items-center justify-center">
           <img
             src="/img/pwa-192x192.png"
@@ -124,7 +180,7 @@ export default function PwaInstallBanner() {
           <Btn
             type="button"
             onClick={promptInstall}
-            disabled={installing}
+            disabled={installing || closing}
             className="px-3 py-1.5 min-h-[34px] text-xs"
           >
             <Download size={13} />
@@ -132,10 +188,11 @@ export default function PwaInstallBanner() {
           </Btn>
           <button
             type="button"
-            onClick={dismissBanner}
+            onClick={handleClose}
+            disabled={installing || closing}
             aria-label="Tutup banner pasang LabEquip"
             title="Tutup"
-            className="w-8 h-8 rounded-full grid place-items-center text-plum-400 hover:text-plum-900 hover:bg-panel transition-colors duration-150 cursor-pointer"
+            className="w-8 h-8 rounded-full grid place-items-center text-plum-400 hover:text-plum-900 hover:bg-panel transition-colors duration-150 cursor-pointer disabled:opacity-50"
           >
             <X size={15} />
           </button>
