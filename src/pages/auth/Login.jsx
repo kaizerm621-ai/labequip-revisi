@@ -94,37 +94,21 @@ export default function Login({store,onSuccess}){
           ═══════════════════════════════════════════════════════ */}
       <div className="order-2 lg:order-1 relative w-full lg:w-[48%] xl:w-[45%] bg-plum-900 text-white flex flex-col justify-between p-6 sm:p-10 lg:p-14 overflow-hidden">
 
-        <div className="relative z-10">
+        <div className="relative z-10 mt-2 sm:mt-4">
 
-          {/* Logo + Institusi */}
-          <div className="flex items-center gap-3.5 mb-7">
-            {/* Logo kotak — gunakan panel (lavender terang) supaya tetap dalam palet */}
-            <div className="w-12 h-12 rounded-2xl bg-panel text-plum-900 grid place-items-center font-black text-2xl shadow-md">
-              L
-            </div>
-            <div>
-              <span className="text-xl sm:text-2xl font-black tracking-tight text-white block leading-tight">
-                LabEquip PTI
-              </span>
-              <span className="text-xs font-semibold text-plum-400 tracking-wider uppercase">
-                Universitas Sulawesi Barat
-              </span>
-            </div>
-          </div>
-
-          {/* Judul Utama: 40px mobile-sm → clamp ke h1 skala LabEquip */}
-          <h1 className="text-[2rem] sm:text-[2.5rem] font-black tracking-tight leading-[1.15] text-white">
+          {/* Judul Utama */}
+          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight leading-[1.12] text-white">
             Selamat datang di{' '}
             {/* Aksen judul = panel (lavender terang, cukup kontras di atas plum-900) */}
             <span className="text-panel">LabEquip</span>
           </h1>
 
-          <p className="text-[0.9375rem] font-semibold text-plum-300 mt-2 tracking-wide leading-[1.4]">
+          <p className="text-[0.9375rem] font-semibold text-plum-300 mt-3 tracking-wide leading-[1.4]">
             Pendidikan Teknologi Informasi — Universitas Sulawesi Barat
           </p>
 
           {/* Garis pemisah — plum-600 (aksen mid) */}
-          <div className="w-20 h-[3px] rounded-full bg-plum-600 my-5" />
+          <div className="w-20 h-[3px] rounded-full bg-plum-600 my-6" />
 
           <p className="text-xs sm:text-sm text-plum-400 leading-relaxed max-w-sm">
             Sistem layanan mandiri peminjaman alat praktikum, pengecekan ketersediaan stok fisik di rak laboratorium, dan pencatatan riwayat pengembalian terintegrasi untuk civitas akademika PTI Unsulbar.
