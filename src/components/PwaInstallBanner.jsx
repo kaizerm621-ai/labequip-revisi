@@ -3,7 +3,8 @@ import { Download, X } from 'lucide-react'
 import { Btn, cx } from './ui.jsx'
 
 const PWA_DISMISS_KEY = 'labequip.pwa.dismissed.v1'
-const TRANSITION_MS = 300
+const SHOW_DELAY_MS = 400
+const TRANSITION_MS = 200
 
 function checkStandaloneMode() {
   if (typeof window === 'undefined') return false
@@ -23,9 +24,18 @@ function checkDismissed() {
 
 export function usePwaInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState(null)
+  const [delayElapsed, setDelayElapsed] = useState(false)
   const [isInstalled, setIsInstalled] = useState(checkStandaloneMode)
   const [dismissed, setDismissed] = useState(checkDismissed)
   const [installing, setInstalling] = useState(false)
+  const delayTimerRef = useRef(null)
+
+  const clearDelayTimer = useCallback(() => {
+    if (delayTimerRef.current) {
+      clearTimeout(delayTimerRef.current)
+      delayTimerRef.current = null
+    }
+  }, [])
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined
@@ -35,16 +45,26 @@ export function usePwaInstall() {
     const handleBeforeInstallPrompt = (event) => {
       event.preventDefault()
       setDeferredPrompt(event)
+      setDelayElapsed(false)
+      clearDelayTimer()
+      delayTimerRef.current = setTimeout(() => {
+        delayTimerRef.current = null
+        setDelayElapsed(true)
+      }, SHOW_DELAY_MS)
     }
 
     const handleAppInstalled = () => {
+      clearDelayTimer()
       setDeferredPrompt(null)
+      setDelayElapsed(false)
       setIsInstalled(true)
     }
 
     const handleDisplayModeChange = (event) => {
       if (event.matches) {
+        clearDelayTimer()
         setDeferredPrompt(null)
+        setDelayElapsed(false)
         setIsInstalled(true)
       }
     }
@@ -54,11 +74,12 @@ export function usePwaInstall() {
     mediaQuery?.addEventListener?.('change', handleDisplayModeChange)
 
     return () => {
+      clearDelayTimer()
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
       window.removeEventListener('appinstalled', handleAppInstalled)
       mediaQuery?.removeEventListener?.('change', handleDisplayModeChange)
     }
-  }, [])
+  }, [clearDelayTimer])
 
   const promptInstall = useCallback(async () => {
     if (!deferredPrompt || installing) return
@@ -72,20 +93,24 @@ export function usePwaInstall() {
     } catch {
       // Abaikan jika prompt dibatalkan browser
     } finally {
+      clearDelayTimer()
       setDeferredPrompt(null)
+      setDelayElapsed(false)
       setInstalling(false)
     }
-  }, [deferredPrompt, installing])
+  }, [clearDelayTimer, deferredPrompt, installing])
 
   const dismissBanner = useCallback(() => {
+    clearDelayTimer()
     try {
       localStorage.setItem(PWA_DISMISS_KEY, '1')
     } catch {}
     setDismissed(true)
     setDeferredPrompt(null)
-  }, [])
+    setDelayElapsed(false)
+  }, [clearDelayTimer])
 
-  const canShow = Boolean(deferredPrompt) && !dismissed && !isInstalled
+  const canShow = Boolean(deferredPrompt) && delayElapsed && !dismissed && !isInstalled
 
   return { canShow, installing, promptInstall, dismissBanner }
 }
@@ -111,6 +136,10 @@ export default function PwaInstallBanner() {
         })
       })
     } else if (!canShow && mounted) {
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current)
+        rafRef.current = null
+      }
       setVisible(false)
       if (exitTimerRef.current) clearTimeout(exitTimerRef.current)
       exitTimerRef.current = setTimeout(() => {
@@ -130,6 +159,10 @@ export default function PwaInstallBanner() {
 
   const handleClose = useCallback(() => {
     if (installing || closing) return
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current)
+      rafRef.current = null
+    }
     setClosing(true)
     setVisible(false)
     if (exitTimerRef.current) clearTimeout(exitTimerRef.current)
@@ -145,15 +178,15 @@ export default function PwaInstallBanner() {
 
   return (
     <aside
-      aria-label="Pasang aplikasi LabEquip"
-      className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[92%] max-w-md pointer-events-none"
+      aria-label="Install aplikasi LabEquip"
+      className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-xl pointer-events-none"
     >
       <div
         className={cx(
-          'pointer-events-auto bg-white/95 backdrop-blur-md border border-line/80 rounded-2xl shadow-2xl p-3.5 sm:p-4 flex items-center gap-3 origin-center transition-all duration-300 ease-out',
+          'pointer-events-auto bg-white/95 backdrop-blur-md border border-line/80 rounded-2xl shadow-2xl p-3.5 sm:p-4 flex items-center gap-3.5 transition-all duration-200 ease-out',
           visible
-            ? 'opacity-100 scale-100 translate-y-0'
-            : 'opacity-0 scale-95 translate-y-2'
+            ? 'opacity-100 translate-y-0'
+            : 'opacity-0 translate-y-2'
         )}
       >
         <div className="w-11 h-11 rounded-xl bg-panel/70 border border-line/60 p-1.5 shrink-0 flex items-center justify-center">
@@ -168,33 +201,33 @@ export default function PwaInstallBanner() {
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="text-xs sm:text-[0.8125rem] font-extrabold text-plum-900 leading-tight">
-            Pasang LabEquip
+          <p className="text-xs sm:text-sm font-extrabold text-plum-900 leading-tight">
+            Install LabEquip
           </p>
-          <p className="text-[11px] font-medium text-plum-600 leading-snug mt-0.5">
-            Akses katalog, peminjaman, &amp; tiket QR lebih cepat.
+          <p className="text-[11px] sm:text-xs font-medium text-plum-600 leading-snug mt-0.5">
+            Buka katalog, status pinjam, dan tiket QR lab lebih praktis dari layar perangkat.
           </p>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <Btn
             type="button"
             onClick={promptInstall}
             disabled={installing || closing}
-            className="px-3 py-1.5 min-h-[34px] text-xs"
+            className="px-3.5 py-2 min-h-[36px] text-xs shadow-xs"
           >
             <Download size={13} />
-            <span>{installing ? 'Memasang...' : 'Pasang'}</span>
+            <span>{installing ? 'Memproses...' : 'Install'}</span>
           </Btn>
           <button
             type="button"
             onClick={handleClose}
             disabled={installing || closing}
-            aria-label="Tutup banner pasang LabEquip"
+            aria-label="Tutup banner install LabEquip"
             title="Tutup"
             className="w-8 h-8 rounded-full grid place-items-center text-plum-400 hover:text-plum-900 hover:bg-panel transition-colors duration-150 cursor-pointer disabled:opacity-50"
           >
-            <X size={15} />
+            <X size={16} />
           </button>
         </div>
       </div>
