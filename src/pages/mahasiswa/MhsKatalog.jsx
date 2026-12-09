@@ -3,7 +3,7 @@ import {
   MapPin,CheckCircle,AlertTriangle,ArrowRight,Shield,
   Layers,Send,Check,Boxes,Filter,AlertCircle,Info,Calendar
 } from 'lucide-react'
-import {Card,Badge,Btn,SearchBox,Tabs,PageHead,Pager,Modal,Drawer,ToolVisualHeader,Field,EmptyState} from '../../components/ui.jsx'
+import {Card,Badge,Btn,SearchBox,Tabs,PageHead,Pager,Modal,Drawer,ToolVisualHeader,Field,EmptyState,CatalogGridSkeleton} from '../../components/ui.jsx'
 import {calculateStudentFine} from '../../store.js'
 
 const cats=['Semua','Alat Ukur','Mikrokontroler','Jaringan','Komputer & Proyektor']
@@ -17,7 +17,7 @@ const availabilityFilters=[
 const toneMap={Tersedia:'ok',Terbatas:'warn',Dipinjam:'bad',Perbaikan:'mute'}
 const PAGE_SIZE=9
 
-export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan:submitLoanStore},go}){
+export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan:submitLoanStore,dbReady,isLoading},go}){
   const [q,setQ]=useState('')
   const [cat,setCat]=useState('Semua')
   const [availFilter,setAvailFilter]=useState('all')
@@ -26,17 +26,10 @@ export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan
   const [borrowModal,setBorrowModal]=useState(false) // Focused modal
   const [formErrors,setFormErrors]=useState({})
 
-  const student=s.auth?.name
+  const student=useMemo(()=>s.auth?.name
     ? {id_pengguna:s.auth.id_pengguna,name:s.auth.name,nim:s.auth.nim||'-',prodi:s.auth.prodi||'Pendidikan Teknologi Informasi'}
-    : {id_pengguna:null,name:'Mahasiswa',nim:'-',prodi:'Pendidikan Teknologi Informasi'}
+    : {id_pengguna:null,name:'Mahasiswa',nim:'-',prodi:'Pendidikan Teknologi Informasi'},[s.auth])
 
-  // Calculate student fine obligation from returns
-  const myReturns=(s.returns||[]).filter(r=>
-    (student.id_pengguna && r.id_peminjam===student.id_pengguna)||
-    r.who?.toLowerCase().includes(student.name.toLowerCase())||
-    r.meta?.includes(student.nim)||
-    r.who===student.name
-  )
   const totalFine=useMemo(()=>calculateStudentFine(s, student),[s,student])
 
   // Default dates
@@ -298,6 +291,9 @@ export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan
       </div>
 
       {/* Grid Cards */}
+      {(!dbReady || (isLoading && (s.assets||[]).length===0)) ? (
+        <CatalogGridSkeleton count={6} />
+      ) : (
       <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
         {visible.map(a=>{
           const isAvailable=a.st==='Tersedia'||a.st==='Terbatas'
@@ -357,8 +353,9 @@ export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan
           )
         })}
       </div>
+      )}
 
-      {list.length===0&&(
+      {(dbReady && !isLoading) && list.length===0&&(
         <EmptyState
           title="Tidak ada peralatan yang cocok"
           desc="Tidak ditemukan inventaris yang sesuai dengan filter atau kata kunci pencarian Anda."

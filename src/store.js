@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { isSupabaseConfigured } from './lib/supabase.js'
 import {
   loginWithSupabase,
@@ -79,6 +79,7 @@ export function useStore() {
   const [authChecking, setAuthChecking] = useState(true)
   const [dbMode] = useState(isSupabaseConfigured ? 'supabase' : 'unconfigured')
   const [dbReady, setDbReady] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
   const [dbError, setDbError] = useState(null)
 
   const toast = useCallback((message, type = 'ok', title = '') => {
@@ -94,6 +95,11 @@ export function useStore() {
   }, [])
 
   const [s, set] = useState(() => createEmptyState(loadPreferences()))
+  const authRef = useRef(s.auth)
+  const settingsRef = useRef(s.settings)
+  const refreshInFlightRef = useRef(null)
+  authRef.current = s.auth
+  settingsRef.current = s.settings
 
   // Hanya simpan preferensi UI non-sensitif (bukan auth/role/token) ke localStorage
   useEffect(() => {
@@ -102,7 +108,7 @@ export function useStore() {
     } catch {}
   }, [s.settings])
 
-  const refresh = useCallback(async (activeAuth = s.auth) => {
+  const refresh = useCallback(async (activeAuth = authRef.current) => {
     if (!isSupabaseConfigured) {
       setDbError('Konfigurasi Supabase (.env) belum diisi.')
       setDbReady(true)
@@ -113,33 +119,46 @@ export function useStore() {
       return { ok: false, error: 'Belum terautentikasi' }
     }
 
-    try {
-      const res = await fetchAllLabequipData(s.settings)
-      if (!res.ok) {
-        setDbError(res.error || 'Gagal memuat data Supabase')
-        setDbReady(true)
-        return res
-      }
-
-      if (res.partialErrors?.length > 0) {
-        console.warn('[Supabase] Sebagian tabel tidak dapat diakses:', res.partialErrors)
-        setDbError(res.partialErrors[0])
-      } else {
-        setDbError(null)
-      }
-
-      set((prev) => ({
-        ...prev,
-        ...res.data
-      }))
-      setDbReady(true)
-      return { ok: true, mode: 'supabase', partialErrors: res.partialErrors }
-    } catch (err) {
-      setDbError(err?.message || 'Koneksi Supabase gagal')
-      setDbReady(true)
-      return { ok: false, error: err?.message }
+    if (refreshInFlightRef.current) {
+      return refreshInFlightRef.current
     }
-  }, [s.auth, s.settings])
+
+    setIsLoading(true)
+    const run = (async () => {
+      try {
+        const res = await fetchAllLabequipData(settingsRef.current, activeAuth)
+        if (!res.ok) {
+          setDbError(res.error || 'Gagal memuat data Supabase')
+          setDbReady(true)
+          return res
+        }
+
+        if (res.partialErrors?.length > 0) {
+          console.warn('[Supabase] Sebagian tabel tidak dapat diakses:', res.partialErrors)
+          setDbError(res.partialErrors[0])
+        } else {
+          setDbError(null)
+        }
+
+        set((prev) => ({
+          ...prev,
+          ...res.data
+        }))
+        setDbReady(true)
+        return { ok: true, mode: 'supabase', partialErrors: res.partialErrors }
+      } catch (err) {
+        setDbError(err?.message || 'Koneksi Supabase gagal')
+        setDbReady(true)
+        return { ok: false, error: err?.message }
+      } finally {
+        refreshInFlightRef.current = null
+        setIsLoading(false)
+      }
+    })()
+
+    refreshInFlightRef.current = run
+    return run
+  }, [])
 
   // Pulihkan sesi hanya lewat verifikasi server Supabase Auth (tidak percaya localStorage)
   useEffect(() => {
@@ -421,6 +440,7 @@ export function useStore() {
     resolveReport,
     refresh,
     dbReady,
+    isLoading,
     dbMode,
     dbError,
     toasts,

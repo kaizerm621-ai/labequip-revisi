@@ -1,7 +1,7 @@
 import { Suspense, lazy } from 'react'
-import { QRCodeSVG } from 'qrcode.react'
 import { sanitizeQrInput } from '../lib/sanitize.js'
 
+const LazyQrCodeRenderer = lazy(() => import('./QrCodeRenderer.jsx'))
 const LazyQrScannerPanel = lazy(() => import('./QrScannerPanel.jsx'))
 
 export function parseQrPayload(rawText) {
@@ -102,15 +102,26 @@ export function QrCodeBox({
 }) {
   const safeValue = String(value || 'LABEQUIP-PTI-UNSULBAR')
   return (
-    <div className={`bg-white rounded-xl p-2 flex items-center justify-center ${className}`}>
-      <QRCodeSVG
-        value={safeValue}
-        size={size}
-        fgColor={fgColor}
-        bgColor={bgColor}
-        level="M"
-        includeMargin={false}
-      />
+    <div
+      style={{ width: size + 16, height: size + 16 }}
+      className={`bg-white rounded-xl p-2 flex items-center justify-center shrink-0 ${className}`}
+    >
+      <Suspense
+        fallback={
+          <div
+            style={{ width: size, height: size }}
+            className="rounded-lg bg-panel/60 animate-pulse"
+            aria-label="Memuat kode QR"
+          />
+        }
+      >
+        <LazyQrCodeRenderer
+          value={safeValue}
+          size={size}
+          fgColor={fgColor}
+          bgColor={bgColor}
+        />
+      </Suspense>
     </div>
   )
 }
@@ -119,7 +130,7 @@ export function QrScannerBox(props) {
   return (
     <Suspense
       fallback={
-        <div className="py-10 text-center text-xs font-semibold text-plum-600">
+        <div className="min-h-[260px] flex flex-col items-center justify-center gap-2 rounded-2xl bg-panel/40 border border-line/60 text-xs font-semibold text-plum-600 animate-pulse">
           Menyiapkan pemindai QR kamera...
         </div>
       }

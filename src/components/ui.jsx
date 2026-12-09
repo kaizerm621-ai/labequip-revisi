@@ -297,8 +297,105 @@ export function Drawer({isOpen,onClose,title,subtitle,badge,footer,children}){
   return typeof document!=='undefined' ? createPortal(content, document.body) : content
 }
 
-export function SafeImage({src,alt='',className='',code='',cat=''}){
-  return <ToolThumbnail code={code||alt||src} cat={cat} className={className} />
+export function SafeImage({
+  src,
+  alt = '',
+  className = '',
+  code = '',
+  cat = '',
+  width,
+  height,
+  eager = false
+}) {
+  const [failed, setFailed] = useState(false)
+
+  if (!src || failed) {
+    return <ToolThumbnail code={code || alt || src} cat={cat} className={className} />
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt || code || 'Gambar Peralatan LabEquip'}
+      width={width}
+      height={height}
+      loading={eager ? 'eager' : 'lazy'}
+      decoding="async"
+      onError={() => setFailed(true)}
+      className={cx('object-cover block bg-panel/40', className || 'w-14 h-14 rounded-2xl')}
+    />
+  )
+}
+
+export function PageSkeleton() {
+  return (
+    <div className="space-y-6 animate-pulse" aria-busy="true" aria-label="Memuat halaman">
+      <div className="h-14 rounded-2xl bg-white/80 border border-line/60" />
+      <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="h-28 rounded-card bg-white/80 border border-line/60" />
+        ))}
+      </div>
+      <div className="h-64 rounded-card bg-white/80 border border-line/60" />
+    </div>
+  )
+}
+
+export function CatalogGridSkeleton({ count = 6 }) {
+  return (
+    <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5" aria-busy="true" aria-label="Memuat katalog alat">
+      {Array.from({ length: count }, (_, i) => (
+        <div
+          key={i}
+          className="overflow-hidden bg-white rounded-card border border-line/70 shadow-soft flex flex-col animate-pulse"
+        >
+          <div className="aspect-[16/9] w-full bg-panel/60 border-b border-line/50" />
+          <div className="p-5 space-y-3 flex-1">
+            <div className="flex justify-between gap-4">
+              <div className="h-3 w-28 rounded bg-panel/70" />
+              <div className="h-3 w-20 rounded bg-panel/70" />
+            </div>
+            <div className="h-4 w-3/4 rounded bg-panel/80" />
+            <div className="h-3 w-1/2 rounded bg-panel/60" />
+            <div className="h-12 w-full rounded-xl bg-canvas border border-line/40" />
+          </div>
+          <div className="px-5 pb-5 pt-3 border-t border-line/40 flex justify-between">
+            <div className="h-3 w-28 rounded bg-panel/70" />
+            <div className="h-3 w-24 rounded bg-panel/70" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function ListRowsSkeleton({ count = 4 }) {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Memuat daftar peminjaman">
+      {Array.from({ length: count }, (_, i) => (
+        <div
+          key={i}
+          className="bg-white rounded-2xl border border-line/70 shadow-soft p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 animate-pulse"
+        >
+          <div className="flex items-center gap-4 min-w-0 flex-1">
+            <div className="w-14 h-14 rounded-2xl bg-panel/70 shrink-0" />
+            <div className="space-y-2 flex-1 max-w-md">
+              <div className="flex gap-2">
+                <div className="h-4 w-24 rounded bg-panel/70" />
+                <div className="h-4 w-28 rounded-full bg-panel/70" />
+              </div>
+              <div className="h-4 w-2/3 rounded bg-panel/80" />
+              <div className="h-3 w-4/5 rounded bg-panel/60" />
+            </div>
+          </div>
+          <div className="flex gap-2 shrink-0">
+            <div className="h-9 w-28 rounded-full bg-panel/70" />
+            <div className="h-9 w-24 rounded-full bg-panel/60" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 export const Field=({label,helper,error,className='',...p})=>(

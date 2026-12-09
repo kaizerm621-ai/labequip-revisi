@@ -5,7 +5,7 @@ import {
   CheckCircle2, Clock, AlertTriangle, X, ArrowRight, Check
 } from 'lucide-react'
 import { useStore } from './store.js'
-import { cx, Btn, Badge, ToastContainer, useScrollLock, resetScrollLock } from './components/ui.jsx'
+import { cx, Btn, Badge, ToastContainer, PageSkeleton, useScrollLock, resetScrollLock } from './components/ui.jsx'
 
 // Auth Pages
 import Login from './pages/auth/Login.jsx'
@@ -220,13 +220,14 @@ export default function App() {
         <div className="flex flex-col justify-between h-full overflow-y-auto overflow-x-hidden overscroll-contain p-4">
           <div>
             {/* Logo & Brand Header */}
-            <div className="mb-5 flex items-center shrink-0">
+            <div className="mb-5 flex items-center shrink-0 min-h-[44px]">
               <img
                 src="/img/logo-labequip.png"
                 alt="LabEquip — Lab Management MVP"
-                loading="lazy"
+                width={544}
+                height={138}
                 decoding="async"
-                className="max-w-full w-auto h-11 object-contain"
+                className="max-w-full w-auto h-11 object-contain block"
               />
             </div>
 
@@ -430,13 +431,7 @@ export default function App() {
         </div>
 
         {/* ACTIVE PAGE CONTENT */}
-        <Suspense
-          fallback={
-            <div className="py-12 text-center text-xs font-semibold text-plum-500">
-              Memuat halaman...
-            </div>
-          }
-        >
+        <Suspense fallback={<PageSkeleton />}>
           <Page store={store} go={go} />
         </Suspense>
       </main>

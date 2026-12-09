@@ -9,9 +9,9 @@ import {QrCodeBox} from '../../components/QrTools.jsx'
 import {calculateStudentFine} from '../../store.js'
 
 export default function MhsBeranda({store:{s,toast},go}){
-  const student=s.auth?.name
+  const student=useMemo(()=>s.auth?.name
     ? {id_pengguna:s.auth.id_pengguna,name:s.auth.name,nim:s.auth.nim||'-',prodi:s.auth.prodi||'Pendidikan Teknologi Informasi'}
-    : {id_pengguna:null,name:'Mahasiswa',nim:'-',prodi:'Pendidikan Teknologi Informasi'}
+    : {id_pengguna:null,name:'Mahasiswa',nim:'-',prodi:'Pendidikan Teknologi Informasi'},[s.auth])
 
   const [qrModal,setQrModal]=useState(null)
   const [copied,setCopied]=useState(false)

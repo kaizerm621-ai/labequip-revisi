@@ -230,10 +230,17 @@ export async function createDbNotifications(items = []) {
   }
 }
 
-export async function fetchAllLabequipData(settings = DEFAULT_SETTINGS) {
+export async function fetchAllLabequipData(settings = DEFAULT_SETTINGS, auth = null) {
   if (!isSupabaseConfigured || !supabase) {
     return { ok: false, error: 'Konfigurasi Supabase (.env) belum diatur.' }
   }
+
+  const isStudent = Number(auth?.id_peran) === 1
+  const notifQuery = supabase
+    .from('notifikasi')
+    .select('id_notifikasi,id_penerima,jenis_notifikasi,saluran,jenis_referensi,id_referensi,isi_pesan,status_kirim,waktu_kirim')
+    .order('id_notifikasi', { ascending: false })
+    .limit(50)
 
   const results = await Promise.allSettled([
     supabase.from('peran').select('id_peran,nama_peran,deskripsi_peran').order('id_peran'),
@@ -248,8 +255,10 @@ export async function fetchAllLabequipData(settings = DEFAULT_SETTINGS) {
     supabase.from('detail_pengembalian').select('id_detail_kembali,id_pengembalian,id_detail_pinjam,kondisi_masuk,catatan_kondisi').order('id_detail_kembali'),
     supabase.from('laporan_kerusakan_kehilangan').select('id_laporan,id_detail_kembali,id_pelapor,jenis_laporan,kronologi,tgl_laporan,status_laporan').order('id_laporan', { ascending: false }).limit(100),
     supabase.from('keputusan_tindak_lanjut').select('id_keputusan,id_laporan,id_kepala_lab,jenis_keputusan,catatan_keputusan,tgl_keputusan').order('id_keputusan', { ascending: false }).limit(100),
-    supabase.from('notifikasi').select('id_notifikasi,id_penerima,jenis_notifikasi,saluran,jenis_referensi,id_referensi,isi_pesan,status_kirim,waktu_kirim').order('id_notifikasi', { ascending: false }).limit(50),
-    supabase.from('log_aktivitas').select('id_log,id_pengguna,waktu_aktivitas,aksi,nama_entitas,id_rekaman').order('waktu_aktivitas', { ascending: false }).limit(50)
+    isStudent && auth?.id_pengguna ? notifQuery.eq('id_penerima', auth.id_pengguna) : notifQuery,
+    isStudent
+      ? Promise.resolve({ data: [], error: null })
+      : supabase.from('log_aktivitas').select('id_log,id_pengguna,waktu_aktivitas,aksi,nama_entitas,id_rekaman').order('waktu_aktivitas', { ascending: false }).limit(50)
   ])
 
   const unwrap = (res) => {
@@ -301,10 +310,21 @@ export async function fetchAllLabequipData(settings = DEFAULT_SETTINGS) {
 
   const detPinjamRows = detPinjamRes.data
   const detPinjamById = Object.fromEntries(detPinjamRows.map((d) => [d.id_detail_pinjam, d]))
+  const detPinjamByPinjam = new Map()
+  for (const d of detPinjamRows) {
+    if (!detPinjamByPinjam.has(d.id_peminjaman)) detPinjamByPinjam.set(d.id_peminjaman, [])
+    detPinjamByPinjam.get(d.id_peminjaman).push(d)
+  }
+
   const serahRows = serahRes.data
   const kembaliRows = kembaliRes.data
   const detKembaliRows = detKembaliRes.data
   const detKembaliById = Object.fromEntries(detKembaliRows.map((d) => [d.id_detail_kembali, d]))
+  const detKembaliByPengembalian = new Map()
+  for (const dr of detKembaliRows) {
+    if (!detKembaliByPengembalian.has(dr.id_pengembalian)) detKembaliByPengembalian.set(dr.id_pengembalian, [])
+    detKembaliByPengembalian.get(dr.id_pengembalian).push(dr)
+  }
 
   const fineLate = Number.isFinite(Number(settings?.fineLate)) ? Number(settings.fineLate) : 5000
   const fineLost = Number.isFinite(Number(settings?.fineLost)) ? Number(settings.fineLost) : 150000
@@ -324,7 +344,7 @@ export async function fetchAllLabequipData(settings = DEFAULT_SETTINGS) {
     .filter((p) => p.status_peminjaman !== 'dibatalkan')
     .map((p) => {
       const peminjam = userById[p.id_peminjam]
-      const details = detPinjamRows.filter((d) => d.id_peminjaman === p.id_peminjaman)
+      const details = detPinjamByPinjam.get(p.id_peminjaman) || []
       const units = details.map((d) => barangById[d.id_barang]).filter(Boolean)
       const stRow = serahByPinjam[p.id_peminjaman]
       const retRow = kembaliByPinjam[p.id_peminjaman]
@@ -366,8 +386,8 @@ export async function fetchAllLabequipData(settings = DEFAULT_SETTINGS) {
   const completedReturns = kembaliRows.map((ret) => {
     const loan = peminjamanById[ret.id_peminjaman]
     const peminjam = userById[loan?.id_peminjam]
-    const detRets = detKembaliRows.filter((dr) => dr.id_pengembalian === ret.id_pengembalian)
-    const detLoans = detPinjamRows.filter((dp) => dp.id_peminjaman === ret.id_peminjaman)
+    const detRets = detKembaliByPengembalian.get(ret.id_pengembalian) || []
+    const detLoans = detPinjamByPinjam.get(ret.id_peminjaman) || []
     const units = detLoans.map((dp) => barangById[dp.id_barang]).filter(Boolean)
     const lostCount = detRets.filter((dr) => dr.kondisi_masuk === 'hilang' || dr.kondisi_masuk === 'rusak_berat').length
     const daysLate = Number(ret.hari_terlambat) || 0
@@ -406,7 +426,7 @@ export async function fetchAllLabequipData(settings = DEFAULT_SETTINGS) {
     .filter((p) => p.status_peminjaman === 'dipinjam' && !kembaliByPinjam[p.id_peminjaman])
     .map((p) => {
       const peminjam = userById[p.id_peminjam]
-      const detLoans = detPinjamRows.filter((dp) => dp.id_peminjaman === p.id_peminjaman)
+      const detLoans = detPinjamByPinjam.get(p.id_peminjaman) || []
       const units = detLoans.map((dp) => barangById[dp.id_barang]).filter(Boolean)
       const daysLate = countWorkingDaysLate(p.tgl_rencana_kembali)
 
@@ -601,7 +621,7 @@ export async function createAssetGroupTx(auth, { name, code, loc, cat, stock, sp
     }
   })
 
-  const { data: inserted, error } = await supabase.from('barang').insert(rows).select()
+  const { data: inserted, error } = await supabase.from('barang').insert(rows).select('id_barang')
   if (error) return { ok: false, message: error.message }
 
   await writeActivityLog({
@@ -649,7 +669,7 @@ export async function submitLoanTx(auth, { activeAsset, selectedBarangIds = [], 
       keperluan: cleanNotes ? `${cleanPurpose} • Catatan: ${cleanNotes}` : cleanPurpose,
       status_peminjaman: 'menunggu'
     })
-    .select()
+    .select('id_peminjaman')
     .single()
 
   if (loanErr) return { ok: false, message: loanErr.message }
@@ -932,7 +952,7 @@ export async function createManualLoanTx(auth, { who, nim, tool, qtyNum, dueDate
       status_peminjaman: 'disetujui',
       tgl_keputusan: new Date().toISOString()
     })
-    .select()
+    .select('id_peminjaman')
     .single()
 
   if (error) return { ok: false, message: error.message }
@@ -996,7 +1016,7 @@ export async function completeReturnTx(auth, { activeModal, days, lost, condNote
       hari_terlambat: effectiveDays,
       catatan_pengembalian: finalNotes
     })
-    .select()
+    .select('id_pengembalian')
     .single()
 
   if (retErr) return { ok: false, message: retErr.message, totalFine }
@@ -1078,7 +1098,7 @@ export async function createReportTx(auth, { toolCode, toolName, issueType, seve
       kronologi,
       status_laporan: 'diajukan'
     })
-    .select()
+    .select('id_laporan')
     .single()
 
   if (error) return { ok: false, message: error.message }

@@ -1,13 +1,13 @@
 import {useCallback,useEffect,useMemo,useState} from 'react'
 import {Plus,MapPin,QrCode,Boxes,Layers,Wrench,RotateCcw} from 'lucide-react'
-import {Card,Badge,Btn,SearchBox,Tabs,PageHead,Pager,Modal,Field,EmptyState,ToolVisualHeader} from '../../components/ui.jsx'
+import {Card,Badge,Btn,SearchBox,Tabs,PageHead,Pager,Modal,Field,EmptyState,ToolVisualHeader,CatalogGridSkeleton} from '../../components/ui.jsx'
 import {QrCodeBox} from '../../components/QrTools.jsx'
 
 const cats=['Semua','Alat Ukur','Mikrokontroler','Jaringan','Komputer & Proyektor']
 const tone={Tersedia:'ok',Terbatas:'warn',Dipinjam:'bad',Perbaikan:'mute'}
 const PAGE_SIZE=9
 
-export default function Katalog({store:{s,up,toast,createAssetGroup},go}){
+export default function Katalog({store:{s,up,toast,createAssetGroup,dbReady,isLoading},go}){
   const [q,setQ]=useState('')
   const [cat,setCat]=useState('Semua')
   const [page,setPage]=useState(1)
@@ -106,6 +106,9 @@ export default function Katalog({store:{s,up,toast,createAssetGroup},go}){
       </div>
 
       {/* Grid Cards */}
+      {(!dbReady || (isLoading && (s.assets||[]).length===0)) ? (
+        <CatalogGridSkeleton count={6} />
+      ) : (
       <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
         {visible.map(a=>{
           const isRepair=a.st==='Perbaikan'
@@ -126,7 +129,7 @@ export default function Katalog({store:{s,up,toast,createAssetGroup},go}){
                     </span>
                   </div>
 
-                  <h3 className="font-extrabold text-[0.9375rem] text-plum-900 leading-snug group-hover:text-plum-700 transition">
+                  <h3 className="font-extrabold text-[0.9375rem] text-plum-900 leading-snug group-hover:text-plum-700 transition line-clamp-2">
                     {a.name}
                   </h3>
                   <p className="flex items-center gap-1.5 text-xs font-medium text-plum-500 mt-1.5">
@@ -166,8 +169,9 @@ export default function Katalog({store:{s,up,toast,createAssetGroup},go}){
           )
         })}
       </div>
+      )}
 
-      {list.length===0&&(
+      {(dbReady && !isLoading) && list.length===0&&(
         <EmptyState
           title="Tidak ada aset yang cocok"
           desc="Tidak ditemukan peralatan laboratorium dengan kata kunci atau filter yang Anda pilih."

@@ -9,7 +9,8 @@ export default defineConfig({
         manualChunks: {
           react: ['react', 'react-dom'],
           supabase: ['@supabase/supabase-js'],
-          qr: ['qrcode.react', 'html5-qrcode'],
+          qrcode: ['qrcode.react'],
+          'qr-scanner': ['html5-qrcode'],
           icons: ['lucide-react']
         }
       }

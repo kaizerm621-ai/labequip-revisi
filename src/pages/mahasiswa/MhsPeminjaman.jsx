@@ -3,7 +3,7 @@ import {
   QrCode,ChevronDown,ChevronUp,Calendar,Clock,MapPin,Info,CheckCircle2,
   Boxes,Trash2,Wrench,Copy,Check
 } from 'lucide-react'
-import {Badge,Btn,SearchBox,Tabs,PageHead,Pager,Modal,ToolThumbnail,EmptyState,DeadlineBadge} from '../../components/ui.jsx'
+import {Badge,Btn,SearchBox,Tabs,PageHead,Pager,Modal,ToolThumbnail,EmptyState,DeadlineBadge,ListRowsSkeleton} from '../../components/ui.jsx'
 import {QrCodeBox} from '../../components/QrTools.jsx'
 
 const tabs=[
@@ -31,16 +31,27 @@ const labelMap={
   Ditolak:'Ditolak Laboran'
 }
 
-export default function MhsPeminjaman({store:{s,up,addNotification,toast,cancelLoan:cancelLoanStore},go}){
+export default function MhsPeminjaman({store:{s,up,addNotification,toast,cancelLoan:cancelLoanStore,dbReady,isLoading},go}){
   const [q,setQ]=useState('')
   const [tab,setTab]=useState('all')
   const [expandedId,setExpandedId]=useState(null) // Non-modal inline expandable
   const [qrTicket,setQrTicket]=useState(null) // Focused QR modal
   const [copied,setCopied]=useState(false)
 
-  const student=s.auth?.name
+  const student=useMemo(()=>s.auth?.name
     ? {id_pengguna:s.auth.id_pengguna,name:s.auth.name,nim:s.auth.nim||'-',prodi:s.auth.prodi||'Pendidikan Teknologi Informasi'}
-    : {id_pengguna:null,name:'Mahasiswa',nim:'-',prodi:'Pendidikan Teknologi Informasi'}
+    : {id_pengguna:null,name:'Mahasiswa',nim:'-',prodi:'Pendidikan Teknologi Informasi'},[s.auth])
+
+  const assetByCode=useMemo(()=>{
+    const map=new Map()
+    for(const a of s.assets||[]){
+      if(a.code) map.set(a.code,a)
+      for(const uc of a.unitCodes||[]){
+        if(!map.has(uc)) map.set(uc,a)
+      }
+    }
+    return map
+  },[s.assets])
 
   // Filter personal loans for student
   const myLoans=useMemo(()=>(s.loans||[]).filter(l=>
@@ -141,10 +152,13 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast,cancelL
       </div>
 
       {/* Loan Items List with Inline Expandable */}
+      {(!dbReady || (isLoading && (s.loans||[]).length===0)) ? (
+        <ListRowsSkeleton count={4} />
+      ) : (
       <div className="space-y-4">
         {filteredList.map(loan=>{
           const isExpanded=expandedId===loan.id
-          const asset=(s.assets||[]).find(a=>a.code===loan.code||(a.unitCodes&&a.unitCodes.includes(loan.code)))
+          const asset=assetByCode.get(loan.code)
           const canShowQr=loan.st==='Siap Ambil'||loan.st==='Dipinjam'
           const canCancel=loan.st==='Menunggu'
           const isBorrowed=loan.st==='Dipinjam'
@@ -331,7 +345,7 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast,cancelL
           )
         })}
 
-        {filteredList.length===0&&(
+        {(dbReady && !isLoading) && filteredList.length===0&&(
           <EmptyState
             title="Tidak ada transaksi peminjaman pada tab ini"
             desc="Tidak ditemukan pengajuan atau peminjaman yang cocok dengan filter atau kata kunci Anda."
@@ -340,6 +354,7 @@ export default function MhsPeminjaman({store:{s,up,addNotification,toast,cancelL
           />
         )}
       </div>
+      )}
 
       <Pager text={`Menampilkan 1–${filteredList.length} dari ${myLoans.length} peminjaman Anda`}/>
 

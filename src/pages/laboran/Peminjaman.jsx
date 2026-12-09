@@ -1,6 +1,6 @@
 import {useCallback,useMemo,useState} from 'react'
 import {Plus,QrCode,ScanLine,Camera,Check,X,Clock,AlertCircle} from 'lucide-react'
-import {Btn,Badge,SearchBox,Tabs,PageHead,Pager,Modal,Field,EmptyState,DeadlineBadge} from '../../components/ui.jsx'
+import {Btn,Badge,SearchBox,Tabs,PageHead,Pager,Modal,Field,EmptyState,DeadlineBadge,ListRowsSkeleton} from '../../components/ui.jsx'
 import {QrCodeBox,QrScannerBox,findLoanByQrPayload} from '../../components/QrTools.jsx'
 import Table,{Td,Who} from '../../components/Table.jsx'
 
@@ -30,7 +30,7 @@ const cleanNote=(note)=>{
   return cleaned || null
 }
 
-export default function Peminjaman({store:{s,up,toast,approveLoan,rejectLoan,confirmHandoverQr,createManualLoan}}){
+export default function Peminjaman({store:{s,up,toast,approveLoan,rejectLoan,confirmHandoverQr,createManualLoan,dbReady,isLoading}}){
   const [q,setQ]=useState('')
   const [tab,setTab]=useState('all')
   const [qrModal,setQrModal]=useState(null)
@@ -229,6 +229,11 @@ export default function Peminjaman({store:{s,up,toast,approveLoan,rejectLoan,con
         />
       </div>
 
+      {/* Main Table & Mobile Cards */}
+      {(!dbReady || (isLoading && (s.loans||[]).length===0)) ? (
+        <ListRowsSkeleton count={4} />
+      ) : (
+      <>
       {/* Main Table - Desktop View */}
       <div className="hidden md:block">
         <Table heads={['PEMINJAM & IDENTITAS','PERALATAN & KODE ASET','JADWAL & COUNTDOWN TENGGAT','STATUS VERIFIKASI','AKSI OPERASIONAL']}>
@@ -412,13 +417,15 @@ export default function Peminjaman({store:{s,up,toast,approveLoan,rejectLoan,con
         })}
       </div>
 
-      {list.length===0&&(
+      {(dbReady && !isLoading) && list.length===0&&(
         <EmptyState
           title="Tidak ada transaksi peminjaman pada tab ini"
           desc="Tidak ditemukan data yang cocok dengan kriteria filter atau pencarian Anda."
           onReset={()=>{setQ('');setTab('all')}}
           resetText="Reset Semua Filter"
         />
+      )}
+      </>
       )}
 
       <Pager text={`Menampilkan 1–${list.length} dari ${(s.loans||[]).length} transaksi peminjaman`}/>
