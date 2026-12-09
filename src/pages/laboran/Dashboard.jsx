@@ -17,48 +17,65 @@ export default function Dashboard({store:{s,up,toast,approveLoan,rejectLoan,conf
   const [scanMode,setScanMode]=useState(false)
   const [rejectModal,setRejectModal]=useState(null)
   const [rejectReason,setRejectReason]=useState('')
+  const [submitting,setSubmitting]=useState(false)
 
   const setStatus=useCallback((id,st,note)=>{
     up('loans',a=>(a||[]).map(l=>l.id===id?{...l,st,note:note||l.note}:l))
   },[up])
 
   const handleApprove=useCallback(async(l)=>{
-    if(approveLoan){
-      const res=await approveLoan(l)
-      if(!res?.ok) return
-    }else{
-      setStatus(l.id,'Siap Ambil','Disetujui Laboran • Siap diambil di loket')
+    if(submitting) return
+    setSubmitting(true)
+    try{
+      if(approveLoan){
+        const res=await approveLoan(l)
+        if(!res?.ok) return
+      }else{
+        setStatus(l.id,'Siap Ambil','Disetujui Laboran • Siap diambil di loket')
+      }
+      if(toast) toast(`Pengajuan ${l.tool} (${l.who}) berhasil disetujui.`, 'ok', 'Disetujui')
+    }finally{
+      setSubmitting(false)
     }
-    if(toast) toast(`Pengajuan ${l.tool} (${l.who}) berhasil disetujui.`, 'ok', 'Disetujui')
-  },[approveLoan,setStatus,toast])
+  },[approveLoan,setStatus,submitting,toast])
 
   const handleReject=useCallback(async()=>{
-    if(!rejectModal) return
+    if(!rejectModal||submitting) return
     const reason=rejectReason.trim()||'Jadwal pemakaian bentrok dengan praktikum modul reguler.'
-    if(rejectLoan){
-      const res=await rejectLoan(rejectModal,reason)
-      if(!res?.ok) return
-    }else{
-      setStatus(rejectModal.id,'Ditolak',`Alasan: ${reason}`)
+    setSubmitting(true)
+    try{
+      if(rejectLoan){
+        const res=await rejectLoan(rejectModal,reason)
+        if(!res?.ok) return
+      }else{
+        setStatus(rejectModal.id,'Ditolak',`Alasan: ${reason}`)
+      }
+      if(toast) toast(`Pengajuan ${rejectModal.tool} ditolak.`, 'bad', 'Pengajuan Ditolak')
+      setRejectModal(null)
+      setRejectReason('')
+    }finally{
+      setSubmitting(false)
     }
-    if(toast) toast(`Pengajuan ${rejectModal.tool} ditolak.`, 'bad', 'Pengajuan Ditolak')
-    setRejectModal(null)
-    setRejectReason('')
-  },[rejectModal,rejectReason,rejectLoan,setStatus,toast])
+  },[rejectModal,rejectReason,rejectLoan,setStatus,submitting,toast])
 
   const handleConfirmQr=useCallback(async()=>{
-    if(!qrModal) return
-    if(confirmHandoverQr){
-      const res=await confirmHandoverQr(qrModal)
-      if(!res?.ok) return
+    if(!qrModal||submitting) return
+    setSubmitting(true)
+    try{
+      if(confirmHandoverQr){
+        const res=await confirmHandoverQr(qrModal)
+        if(!res?.ok) return
+      }
+      if(toast) toast(`Serah-terima fisik ${qrModal.tool} untuk ${qrModal.who} selesai. Tersinkron ke daftar Pengembalian.`, 'ok', 'Serah-Terima Berhasil')
+      setScanMode(false)
+      setQrModal(null)
+    }finally{
+      setSubmitting(false)
     }
-    if(toast) toast(`Serah-terima fisik ${qrModal.tool} untuk ${qrModal.who} selesai. Tersinkron ke daftar Pengembalian.`, 'ok', 'Serah-Terima Berhasil')
-    setScanMode(false)
-    setQrModal(null)
-  },[confirmHandoverQr,qrModal,toast])
+  },[confirmHandoverQr,qrModal,submitting,toast])
 
   const handleScanHandover=useCallback(async(decodedText)=>{
-    if(!qrModal) return
+    if(!qrModal||submitting) return
     const matched=findLoanByQrPayload(s.loans||[],decodedText)
     const target=matched && matched.st==='Siap Ambil' ? matched : qrModal
     if(!matched){
@@ -71,14 +88,19 @@ export default function Dashboard({store:{s,up,toast,approveLoan,rejectLoan,conf
       setScanMode(false)
       return
     }
-    if(confirmHandoverQr){
-      const res=await confirmHandoverQr(target)
-      if(!res?.ok) return
+    setSubmitting(true)
+    try{
+      if(confirmHandoverQr){
+        const res=await confirmHandoverQr(target)
+        if(!res?.ok) return
+      }
+      if(toast) toast(`QR terverifikasi! Serah-terima ${target.tool} untuk ${target.who} selesai.`, 'ok', 'Scan Serah-Terima Berhasil')
+      setScanMode(false)
+      setQrModal(null)
+    }finally{
+      setSubmitting(false)
     }
-    if(toast) toast(`QR terverifikasi! Serah-terima ${target.tool} untuk ${target.who} selesai.`, 'ok', 'Scan Serah-Terima Berhasil')
-    setScanMode(false)
-    setQrModal(null)
-  },[confirmHandoverQr,qrModal,s.loans,toast])
+  },[confirmHandoverQr,qrModal,s.loans,submitting,toast])
 
   const {totalStock,availableAssets,totalAssets,stockPercentage}=useMemo(()=>{
     const assets=s.assets||[]
@@ -267,11 +289,11 @@ export default function Dashboard({store:{s,up,toast,approveLoan,rejectLoan,conf
           maxWidth="max-w-md"
           footer={
             <div className="flex gap-3">
-              <Btn v="ghost" className="flex-1 min-h-[44px]" onClick={()=>{setScanMode(false);setQrModal(null)}}>
+              <Btn v="ghost" className="flex-1 min-h-[44px]" disabled={submitting} onClick={()=>{setScanMode(false);setQrModal(null)}}>
                 Batal
               </Btn>
-              <Btn className="flex-1 min-h-[44px]" onClick={handleConfirmQr}>
-                Konfirmasi Serah-Terima
+              <Btn className="flex-1 min-h-[44px]" disabled={submitting} onClick={handleConfirmQr}>
+                {submitting?'Memproses...':'Konfirmasi Serah-Terima'}
               </Btn>
             </div>
           }
@@ -339,11 +361,11 @@ export default function Dashboard({store:{s,up,toast,approveLoan,rejectLoan,conf
           maxWidth="max-w-md"
           footer={
             <div className="flex gap-3">
-              <Btn v="ghost" className="flex-1 min-h-[44px]" onClick={()=>setRejectModal(null)}>
+              <Btn v="ghost" className="flex-1 min-h-[44px]" disabled={submitting} onClick={()=>setRejectModal(null)}>
                 Batal
               </Btn>
-              <Btn v="bad" className="flex-1 min-h-[44px]" onClick={handleReject}>
-                Tolak Pengajuan
+              <Btn v="bad" className="flex-1 min-h-[44px]" disabled={submitting} onClick={handleReject}>
+                {submitting?'Memproses...':'Tolak Pengajuan'}
               </Btn>
             </div>
           }

@@ -24,6 +24,7 @@ export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan
   const [page,setPage]=useState(1)
   const [activeAsset,setActiveAsset]=useState(null) // Non-modal side drawer
   const [borrowModal,setBorrowModal]=useState(false) // Focused modal
+  const [submitting,setSubmitting]=useState(false)
   const [formErrors,setFormErrors]=useState({})
 
   const student=useMemo(()=>s.auth?.name
@@ -119,7 +120,7 @@ export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan
   },[form.qty])
 
   const submitLoan=async()=>{
-    if(!activeAsset) return
+    if(!activeAsset||submitting) return
     const errors={}
 
     const qtyNum=parseInt(form.qty,10)||0
@@ -168,69 +169,74 @@ export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan
     setFormErrors({})
     const fullPurpose=`[${form.purposeCategory}] ${form.course ? `(${form.course}) ` : ''}${form.purpose.trim()}`
 
-    if(submitLoanStore){
-      const res=await submitLoanStore({
-        activeAsset,
-        selectedBarangIds:form.selectedBarangIds,
-        startDate:form.startDate,
-        endDate:form.endDate,
-        qtyNum,
-        fullPurpose,
-        notes:form.notes.trim(),
-        student
-      })
-      if(!res?.ok) return
-    }else{
-      const newLoanId=Date.now()
-      const newLoan={
-        id:newLoanId,
-        who:student.name,
-        meta:`NIM: ${student.nim} • Mahasiswa`,
-        tool:activeAsset.name,
-        qty:qtyNum,
-        code:activeAsset.code,
-        date:`${form.startDate} • 08:30 WIB`,
-        dueDate:form.endDate,
-        st:'Menunggu',
-        purpose:fullPurpose,
-        note:form.notes.trim()||'Menunggu verifikasi laboran untuk jadwal serah-terima fisik'
-      }
-      up('loans',currentLoans=>[newLoan,...(currentLoans||[])])
-      up('assets',allAssets=>(allAssets||[]).map(item=>{
-        if(item.code===activeAsset.code){
-          const newStock=Math.max(0,item.stock - qtyNum)
-          return {
-            ...item,
-            stock:newStock,
-            st:newStock===0?'Dipinjam':newStock<=3?'Terbatas':'Tersedia'
-          }
-        }
-        return item
-      }))
-      if(addNotification){
-        addNotification({
-          target:'mahasiswa',
+    setSubmitting(true)
+    try{
+      if(submitLoanStore){
+        const res=await submitLoanStore({
+          activeAsset,
+          selectedBarangIds:form.selectedBarangIds,
+          startDate:form.startDate,
+          endDate:form.endDate,
+          qtyNum,
+          fullPurpose,
+          notes:form.notes.trim(),
+          student
+        })
+        if(!res?.ok) return
+      }else{
+        const newLoanId=Date.now()
+        const newLoan={
+          id:newLoanId,
           who:student.name,
-          title:'Pengajuan Peminjaman Terkirim',
-          message:`Pengajuan peminjaman untuk ${activeAsset.name} (${qtyNum} Unit) telah tercatat dan sedang menunggu verifikasi Laboran.`,
-          type:'approved',
-          link:'m-peminjaman'
-        })
-        addNotification({
-          target:'laboran',
-          who:'Kelompok 2',
-          title:'Pengajuan Peminjaman Baru',
-          message:`${student.name} mengajukan peminjaman ${activeAsset.name} (${qtyNum} Unit) untuk diverifikasi.`,
-          type:'reminder',
-          link:'peminjaman'
-        })
+          meta:`NIM: ${student.nim} • Mahasiswa`,
+          tool:activeAsset.name,
+          qty:qtyNum,
+          code:activeAsset.code,
+          date:`${form.startDate} • 08:30 WIB`,
+          dueDate:form.endDate,
+          st:'Menunggu',
+          purpose:fullPurpose,
+          note:form.notes.trim()||'Menunggu verifikasi laboran untuk jadwal serah-terima fisik'
+        }
+        up('loans',currentLoans=>[newLoan,...(currentLoans||[])])
+        up('assets',allAssets=>(allAssets||[]).map(item=>{
+          if(item.code===activeAsset.code){
+            const newStock=Math.max(0,item.stock - qtyNum)
+            return {
+              ...item,
+              stock:newStock,
+              st:newStock===0?'Dipinjam':newStock<=3?'Terbatas':'Tersedia'
+            }
+          }
+          return item
+        }))
+        if(addNotification){
+          addNotification({
+            target:'mahasiswa',
+            who:student.name,
+            title:'Pengajuan Peminjaman Terkirim',
+            message:`Pengajuan peminjaman untuk ${activeAsset.name} (${qtyNum} Unit) telah tercatat dan sedang menunggu verifikasi Laboran.`,
+            type:'approved',
+            link:'m-peminjaman'
+          })
+          addNotification({
+            target:'laboran',
+            who:'Kelompok 2',
+            title:'Pengajuan Peminjaman Baru',
+            message:`${student.name} mengajukan peminjaman ${activeAsset.name} (${qtyNum} Unit) untuk diverifikasi.`,
+            type:'reminder',
+            link:'peminjaman'
+          })
+        }
       }
+
+      if(toast) toast(`Pengajuan ${activeAsset.name} (${qtyNum} unit) berhasil dikirim.`, 'ok', 'Pengajuan Terkirim')
+
+      setBorrowModal(false)
+      setActiveAsset(null)
+    }finally{
+      setSubmitting(false)
     }
-
-    if(toast) toast(`Pengajuan ${activeAsset.name} (${qtyNum} unit) berhasil dikirim.`, 'ok', 'Pengajuan Terkirim')
-
-    setBorrowModal(false)
-    setActiveAsset(null)
   }
 
   const handleResetFilters=useCallback(()=>{
@@ -483,11 +489,11 @@ export default function MhsKatalog({store:{s,up,addNotification,toast,submitLoan
           maxWidth="max-w-lg"
           footer={
             <div className="flex gap-3">
-              <Btn v="ghost" className="flex-1 min-h-[44px]" onClick={()=>setBorrowModal(false)}>
+              <Btn v="ghost" className="flex-1 min-h-[44px]" disabled={submitting} onClick={()=>setBorrowModal(false)}>
                 Batal
               </Btn>
-              <Btn className="flex-1 min-h-[44px]" onClick={submitLoan}>
-                Kirim Pengajuan
+              <Btn className="flex-1 min-h-[44px]" disabled={submitting} onClick={submitLoan}>
+                {submitting?'Mengirim...':'Kirim Pengajuan'}
               </Btn>
             </div>
           }

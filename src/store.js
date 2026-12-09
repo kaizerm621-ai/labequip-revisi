@@ -76,22 +76,78 @@ function createEmptyState(settings) {
 
 export function useStore() {
   const [toasts, setToasts] = useState([])
+  const toastsRef = useRef([])
+  const toastTimersRef = useRef(new Map())
+  toastsRef.current = toasts
+
   const [authChecking, setAuthChecking] = useState(true)
   const [dbMode] = useState(isSupabaseConfigured ? 'supabase' : 'unconfigured')
   const [dbReady, setDbReady] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [dbError, setDbError] = useState(null)
 
-  const toast = useCallback((message, type = 'ok', title = '') => {
-    const id = Date.now() + Math.random()
-    setToasts((prev) => [...prev, { id, message, type, title }])
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id))
+  const scheduleToastDismiss = useCallback((id) => {
+    const prevTimer = toastTimersRef.current.get(id)
+    if (prevTimer) clearTimeout(prevTimer)
+    const timer = setTimeout(() => {
+      toastTimersRef.current.delete(id)
+      setToasts((prev) => {
+        const next = prev.filter((t) => t.id !== id)
+        toastsRef.current = next
+        return next
+      })
     }, 3500)
+    toastTimersRef.current.set(id, timer)
   }, [])
 
+  const toast = useCallback((message, type = 'ok', title = '') => {
+    const normMsg = String(message ?? '')
+    const normTitle = String(title ?? '')
+    const existing = toastsRef.current.find(
+      (t) => t.title === normTitle && t.message === normMsg
+    )
+    if (existing) {
+      scheduleToastDismiss(existing.id)
+      return existing.id
+    }
+
+    const id = Date.now() + Math.random()
+    const current = toastsRef.current
+    const evicted = current.length >= 2 ? current.slice(0, current.length - 1) : []
+    for (const old of evicted) {
+      const oldTimer = toastTimersRef.current.get(old.id)
+      if (oldTimer) {
+        clearTimeout(oldTimer)
+        toastTimersRef.current.delete(old.id)
+      }
+    }
+
+    const next = [...current.slice(-1), { id, message: normMsg, type, title: normTitle }]
+    toastsRef.current = next
+    setToasts(next)
+    scheduleToastDismiss(id)
+    return id
+  }, [scheduleToastDismiss])
+
   const dismissToast = useCallback((id) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id))
+    const timer = toastTimersRef.current.get(id)
+    if (timer) {
+      clearTimeout(timer)
+      toastTimersRef.current.delete(id)
+    }
+    setToasts((prev) => {
+      const next = prev.filter((t) => t.id !== id)
+      toastsRef.current = next
+      return next
+    })
+  }, [])
+
+  useEffect(() => {
+    const timers = toastTimersRef.current
+    return () => {
+      for (const timer of timers.values()) clearTimeout(timer)
+      timers.clear()
+    }
   }, [])
 
   const [s, set] = useState(() => createEmptyState(loadPreferences()))

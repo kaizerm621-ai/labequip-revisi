@@ -39,6 +39,7 @@ export default function Peminjaman({store:{s,up,toast,approveLoan,rejectLoan,con
   const [rejectModal,setRejectModal]=useState(null)
   const [rejectReason,setRejectReason]=useState('')
   const [man,setMan]=useState(false)
+  const [submitting,setSubmitting]=useState(false)
   const [form,setForm]=useState({who:'',nim:'',tool:'',selectedBarangIds:[],qty:1,dueDate:''})
   const [errors,setErrors]=useState({})
 
@@ -47,65 +48,82 @@ export default function Peminjaman({store:{s,up,toast,approveLoan,rejectLoan,con
   },[up])
 
   const handleApprove=useCallback(async(l)=>{
-    if(approveLoan){
-      const res=await approveLoan(l)
-      if(!res?.ok) return
-    }else{
-      setStatus(l.id,'Siap Ambil','Disetujui Laboran • Siap diambil di loket')
+    if(submitting) return
+    setSubmitting(true)
+    try{
+      if(approveLoan){
+        const res=await approveLoan(l)
+        if(!res?.ok) return
+      }else{
+        setStatus(l.id,'Siap Ambil','Disetujui Laboran • Siap diambil di loket')
+      }
+      if(toast) toast(`Pengajuan ${l.tool} (${l.who}) telah disetujui.`, 'ok', 'Disetujui')
+    }finally{
+      setSubmitting(false)
     }
-    if(toast) toast(`Pengajuan ${l.tool} (${l.who}) telah disetujui.`, 'ok', 'Disetujui')
-  },[approveLoan,setStatus,toast])
+  },[approveLoan,setStatus,submitting,toast])
 
   const handleReject=useCallback(async()=>{
-    if(!rejectModal) return
+    if(!rejectModal||submitting) return
     const reason=rejectReason.trim()||'Jadwal bertabrakan dengan modul praktikum reguler.'
-    if(rejectLoan){
-      const res=await rejectLoan(rejectModal,reason)
-      if(!res?.ok) return
-    }else{
-      setStatus(rejectModal.id,'Ditolak',`Alasan: ${reason}`)
+    setSubmitting(true)
+    try{
+      if(rejectLoan){
+        const res=await rejectLoan(rejectModal,reason)
+        if(!res?.ok) return
+      }else{
+        setStatus(rejectModal.id,'Ditolak',`Alasan: ${reason}`)
+      }
+      if(toast) toast(`Pengajuan ${rejectModal.tool} ditolak.`, 'bad', 'Pengajuan Ditolak')
+      setRejectModal(null)
+      setRejectReason('')
+    }finally{
+      setSubmitting(false)
     }
-    if(toast) toast(`Pengajuan ${rejectModal.tool} ditolak.`, 'bad', 'Pengajuan Ditolak')
-    setRejectModal(null)
-    setRejectReason('')
-  },[rejectModal,rejectReason,rejectLoan,setStatus,toast])
+  },[rejectModal,rejectReason,rejectLoan,setStatus,submitting,toast])
 
   const handleConfirmQr=useCallback(async()=>{
-    if(!qrModal) return
-    if(confirmHandoverQr){
-      const res=await confirmHandoverQr(qrModal)
-      if(!res?.ok) return
-    }else{
-      const dueStr = qrModal.dueDate || '7 Hari Kerja Sesuai SOP'
-      const newRetId = `#RET-2026-${String(45 + (s.returns||[]).length).padStart(3,'0')}`
-      setStatus(qrModal.id,'Dipinjam',`Tenggat: ${dueStr}`)
-      up('loans', a=>(a||[]).map(l=>l.id===qrModal.id?{...l, returnId:newRetId}:l))
-      up('returns', prev=>{
-        const exists = (prev||[]).find(r=>r.loanId===qrModal.id)
-        if(exists) return prev
-        const newRet = {
-          id: newRetId,
-          loanId: qrModal.id,
-          who: qrModal.who,
-          meta: qrModal.meta || 'Mahasiswa PTI',
-          tool: qrModal.tool,
-          code: qrModal.code || '-',
-          qty: `${qrModal.qty||1} Unit`,
-          due: `Tenggat ${dueStr}`,
-          back: 'Sedang Dipinjam (Menunggu Loket)',
-          cond: 'Sedang Dipinjam • Menunggu Scan QR di Loket',
-          st: 'Menunggu',
-          fine: 0
-        }
-        return [newRet, ...(prev||[])]
-      })
+    if(!qrModal||submitting) return
+    setSubmitting(true)
+    try{
+      if(confirmHandoverQr){
+        const res=await confirmHandoverQr(qrModal)
+        if(!res?.ok) return
+      }else{
+        const dueStr = qrModal.dueDate || '7 Hari Kerja Sesuai SOP'
+        const newRetId = `#RET-2026-${String(45 + (s.returns||[]).length).padStart(3,'0')}`
+        setStatus(qrModal.id,'Dipinjam',`Tenggat: ${dueStr}`)
+        up('loans', a=>(a||[]).map(l=>l.id===qrModal.id?{...l, returnId:newRetId}:l))
+        up('returns', prev=>{
+          const exists = (prev||[]).find(r=>r.loanId===qrModal.id)
+          if(exists) return prev
+          const newRet = {
+            id: newRetId,
+            loanId: qrModal.id,
+            who: qrModal.who,
+            meta: qrModal.meta || 'Mahasiswa PTI',
+            tool: qrModal.tool,
+            code: qrModal.code || '-',
+            qty: `${qrModal.qty||1} Unit`,
+            due: `Tenggat ${dueStr}`,
+            back: 'Sedang Dipinjam (Menunggu Loket)',
+            cond: 'Sedang Dipinjam • Menunggu Scan QR di Loket',
+            st: 'Menunggu',
+            fine: 0
+          }
+          return [newRet, ...(prev||[])]
+        })
+      }
+      if(toast) toast(`Serah-terima fisik ${qrModal.tool} selesai. Status diubah ke Sedang Dipinjam & terdaftar di antrean Pengembalian.`, 'ok', 'Verifikasi Berhasil')
+      setScanMode(false)
+      setQrModal(null)
+    }finally{
+      setSubmitting(false)
     }
-    if(toast) toast(`Serah-terima fisik ${qrModal.tool} selesai. Status diubah ke Sedang Dipinjam & terdaftar di antrean Pengembalian.`, 'ok', 'Verifikasi Berhasil')
-    setScanMode(false)
-    setQrModal(null)
-  },[qrModal,confirmHandoverQr,s.returns,setStatus,up,toast])
+  },[qrModal,confirmHandoverQr,s.returns,setStatus,submitting,up,toast])
 
   const handleLoketScan=useCallback(async(decodedText)=>{
+    if(submitting) return
     const matched=findLoanByQrPayload(s.loans||[],decodedText)
     if(!matched){
       if(toast) toast(`QR "${decodedText}" tidak ditemukan dalam data peminjaman.`, 'bad', 'QR Tidak Cocok')
@@ -117,15 +135,20 @@ export default function Peminjaman({store:{s,up,toast,approveLoan,rejectLoan,con
       setScanMode(false)
       return
     }
-    if(confirmHandoverQr){
-      const res=await confirmHandoverQr(matched)
-      if(!res?.ok) return
+    setSubmitting(true)
+    try{
+      if(confirmHandoverQr){
+        const res=await confirmHandoverQr(matched)
+        if(!res?.ok) return
+      }
+      if(toast) toast(`QR valid! Serah-terima fisik ${matched.tool} untuk ${matched.who} berhasil diproses.`, 'ok', 'Serah-Terima QR Berhasil')
+      setLoketScanModal(false)
+      setScanMode(false)
+      setQrModal(null)
+    }finally{
+      setSubmitting(false)
     }
-    if(toast) toast(`QR valid! Serah-terima fisik ${matched.tool} untuk ${matched.who} berhasil diproses.`, 'ok', 'Serah-Terima QR Berhasil')
-    setLoketScanModal(false)
-    setScanMode(false)
-    setQrModal(null)
-  },[s.loans,confirmHandoverQr,toast])
+  },[s.loans,confirmHandoverQr,submitting,toast])
 
   const availableUnitsList=useMemo(
     ()=>(s.assets||[]).flatMap(a=>(a.availableUnits||[]).map(u=>({...u,groupName:a.name}))),
@@ -133,6 +156,7 @@ export default function Peminjaman({store:{s,up,toast,approveLoan,rejectLoan,con
   )
 
   const handleAddManual=useCallback(async()=>{
+    if(submitting) return
     const newErrors={}
     if(!form.who.trim()) newErrors.who='Nama peminjam wajib diisi.'
     if(!form.nim.trim()) newErrors.nim='NIM peminjam wajib diisi.'
@@ -147,38 +171,43 @@ export default function Peminjaman({store:{s,up,toast,approveLoan,rejectLoan,con
     }
 
     setErrors({})
-    if(createManualLoan){
-      const res=await createManualLoan({
-        who:form.who,
-        nim:form.nim,
-        tool:form.tool,
-        qtyNum,
-        dueDate:form.dueDate,
-        selectedBarangIds:form.selectedBarangIds
-      })
-      if(!res?.ok) return
-    }else{
-      const defaultDue=new Date(Date.now()+7*24*60*60*1000).toISOString().split('T')[0]
-      const newLoan={
-        id:Date.now(),
-        who:form.who.trim(),
-        meta:`NIM: ${form.nim.trim()} • Mahasiswa`,
-        tool:form.tool.trim(),
-        qty:qtyNum,
-        code:'-',
-        date:new Date().toLocaleDateString('id-ID'),
-        dueDate:form.dueDate||defaultDue,
-        st:'Siap Ambil',
-        purpose:'Peminjaman Manual Terdaftar di Loket',
-        note:'Tercatat oleh Laboran langsung di loket'
+    setSubmitting(true)
+    try{
+      if(createManualLoan){
+        const res=await createManualLoan({
+          who:form.who,
+          nim:form.nim,
+          tool:form.tool,
+          qtyNum,
+          dueDate:form.dueDate,
+          selectedBarangIds:form.selectedBarangIds
+        })
+        if(!res?.ok) return
+      }else{
+        const defaultDue=new Date(Date.now()+7*24*60*60*1000).toISOString().split('T')[0]
+        const newLoan={
+          id:Date.now(),
+          who:form.who.trim(),
+          meta:`NIM: ${form.nim.trim()} • Mahasiswa`,
+          tool:form.tool.trim(),
+          qty:qtyNum,
+          code:'-',
+          date:new Date().toLocaleDateString('id-ID'),
+          dueDate:form.dueDate||defaultDue,
+          st:'Siap Ambil',
+          purpose:'Peminjaman Manual Terdaftar di Loket',
+          note:'Tercatat oleh Laboran langsung di loket'
+        }
+        up('loans',a=>[newLoan,...(a||[])])
       }
-      up('loans',a=>[newLoan,...(a||[])])
-    }
 
-    if(toast) toast(`Peminjaman manual untuk ${form.who} berhasil dicatat.`, 'ok', 'Tersimpan')
-    setMan(false)
-    setForm({who:'',nim:'',tool:'',selectedBarangIds:[],qty:1,dueDate:''})
-  },[form,createManualLoan,up,toast])
+      if(toast) toast(`Peminjaman manual untuk ${form.who} berhasil dicatat.`, 'ok', 'Tersimpan')
+      setMan(false)
+      setForm({who:'',nim:'',tool:'',selectedBarangIds:[],qty:1,dueDate:''})
+    }finally{
+      setSubmitting(false)
+    }
+  },[form,createManualLoan,submitting,up,toast])
 
   const tabCounts=useMemo(()=>{
     const loans=s.loans||[]
@@ -438,11 +467,11 @@ export default function Peminjaman({store:{s,up,toast,approveLoan,rejectLoan,con
           maxWidth="max-w-md"
           footer={
             <div className="flex gap-3">
-              <Btn v="ghost" className="flex-1 min-h-[44px]" onClick={()=>{setScanMode(false);setQrModal(null)}}>
+              <Btn v="ghost" className="flex-1 min-h-[44px]" disabled={submitting} onClick={()=>{setScanMode(false);setQrModal(null)}}>
                 Batal
               </Btn>
-              <Btn className="flex-1 min-h-[44px]" onClick={handleConfirmQr}>
-                Verifikasi &amp; Serahkan Alat
+              <Btn className="flex-1 min-h-[44px]" disabled={submitting} onClick={handleConfirmQr}>
+                {submitting?'Memproses...':'Verifikasi & Serahkan Alat'}
               </Btn>
             </div>
           }
@@ -531,11 +560,11 @@ export default function Peminjaman({store:{s,up,toast,approveLoan,rejectLoan,con
           maxWidth="max-w-md"
           footer={
             <div className="flex gap-3">
-              <Btn v="ghost" className="flex-1 min-h-[44px]" onClick={()=>setRejectModal(null)}>
+              <Btn v="ghost" className="flex-1 min-h-[44px]" disabled={submitting} onClick={()=>setRejectModal(null)}>
                 Batal
               </Btn>
-              <Btn v="bad" className="flex-1 min-h-[44px]" onClick={handleReject}>
-                Tolak Pengajuan
+              <Btn v="bad" className="flex-1 min-h-[44px]" disabled={submitting} onClick={handleReject}>
+                {submitting?'Memproses...':'Tolak Pengajuan'}
               </Btn>
             </div>
           }
@@ -570,11 +599,11 @@ export default function Peminjaman({store:{s,up,toast,approveLoan,rejectLoan,con
           maxWidth="max-w-md"
           footer={
             <div className="flex gap-3">
-              <Btn v="ghost" className="flex-1 min-h-[44px]" onClick={()=>setMan(false)}>
+              <Btn v="ghost" className="flex-1 min-h-[44px]" disabled={submitting} onClick={()=>setMan(false)}>
                 Batal
               </Btn>
-              <Btn className="flex-1 min-h-[44px]" onClick={handleAddManual}>
-                Simpan Transaksi
+              <Btn className="flex-1 min-h-[44px]" disabled={submitting} onClick={handleAddManual}>
+                {submitting?'Menyimpan...':'Simpan Transaksi'}
               </Btn>
             </div>
           }

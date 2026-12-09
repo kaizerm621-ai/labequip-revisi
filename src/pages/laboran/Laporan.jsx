@@ -24,9 +24,11 @@ export default function Laporan({store:{s,up,toast,createReport,updateReportProg
   const [form,setForm]=useState({tool:'',code:'',issue:'',severity:'Sedang',idDetailKembali:''})
   const [progressNote,setProgressNote]=useState('')
   const [decisionType,setDecisionType]=useState('perbaikan')
+  const [submitting,setSubmitting]=useState(false)
   const [errors,setErrors]=useState({})
 
   const handleCreate=async()=>{
+    if(submitting) return
     const newErrors={}
     if(!form.tool.trim()) newErrors.tool='Nama peralatan wajib diisi.'
     if(!form.issue.trim()) newErrors.issue='Uraian kendala wajib diisi.'
@@ -39,71 +41,86 @@ export default function Laporan({store:{s,up,toast,createReport,updateReportProg
 
     setErrors({})
     let createdId=''
-    if(createReport){
-      const res=await createReport({
-        toolCode:form.code.trim().toUpperCase()||'-',
-        toolName:form.tool.trim(),
-        issueType:'Kendala Internal Laboran',
-        severity:form.severity,
-        description:form.issue.trim(),
-        idDetailKembali:form.idDetailKembali||null,
-        reporter:{name:'Kelompok 2',meta:'Laboran • Staff Lab'}
-      })
-      if(!res?.ok) return
-      createdId=res.id||''
-    }else{
-      const newId=`#LKP-2026-${String(15+(s.reports||[]).length).padStart(3,'0')}`
-      createdId=newId
-      const newReport={
-        id:newId,
-        who:'Kelompok 2',
-        meta:'Laboran • Staff Lab',
-        tool:form.tool.trim(),
-        code:form.code.trim().toUpperCase()||'-',
-        issue:form.issue.trim(),
-        severity:form.severity,
-        date:new Date().toLocaleDateString('id-ID'),
-        decision:'Pemeriksaan & Tindak Lanjut Asisten Laboran',
-        st:'Proses',
-        progress:'Laporan tercatat • Dalam penanganan tim teknis'
+    setSubmitting(true)
+    try{
+      if(createReport){
+        const res=await createReport({
+          toolCode:form.code.trim().toUpperCase()||'-',
+          toolName:form.tool.trim(),
+          issueType:'Kendala Internal Laboran',
+          severity:form.severity,
+          description:form.issue.trim(),
+          idDetailKembali:form.idDetailKembali||null,
+          reporter:{name:'Kelompok 2',meta:'Laboran • Staff Lab'}
+        })
+        if(!res?.ok) return
+        createdId=res.id||''
+      }else{
+        const newId=`#LKP-2026-${String(15+(s.reports||[]).length).padStart(3,'0')}`
+        createdId=newId
+        const newReport={
+          id:newId,
+          who:'Kelompok 2',
+          meta:'Laboran • Staff Lab',
+          tool:form.tool.trim(),
+          code:form.code.trim().toUpperCase()||'-',
+          issue:form.issue.trim(),
+          severity:form.severity,
+          date:new Date().toLocaleDateString('id-ID'),
+          decision:'Pemeriksaan & Tindak Lanjut Asisten Laboran',
+          st:'Proses',
+          progress:'Laporan tercatat • Dalam penanganan tim teknis'
+        }
+        up('reports',a=>[newReport,...(a||[])])
       }
-      up('reports',a=>[newReport,...(a||[])])
+
+      if(toast) toast(`Laporan kendala ${createdId} berhasil dibuat.`, 'ok', 'Laporan Dibuat')
+
+      setCreateModal(false)
+      setForm({tool:'',code:'',issue:'',severity:'Sedang',idDetailKembali:''})
+    }finally{
+      setSubmitting(false)
     }
-
-    if(toast) toast(`Laporan kendala ${createdId} berhasil dibuat.`, 'ok', 'Laporan Dibuat')
-
-    setCreateModal(false)
-    setForm({tool:'',code:'',issue:'',severity:'Sedang',idDetailKembali:''})
   }
 
   const handleSaveProgress=async()=>{
-    if(!activeReport) return
+    if(!activeReport||submitting) return
     const note=progressNote.trim()||activeReport.progress
-    if(updateReportProgress){
-      const res=await updateReportProgress(activeReport,note)
-      if(!res?.ok) return
-    }else{
-      up('reports',a=>(a||[]).map(r=>r.id===activeReport.id?{...r,progress:note}:r))
+    setSubmitting(true)
+    try{
+      if(updateReportProgress){
+        const res=await updateReportProgress(activeReport,note)
+        if(!res?.ok) return
+      }else{
+        up('reports',a=>(a||[]).map(r=>r.id===activeReport.id?{...r,progress:note}:r))
+      }
+      if(toast) toast(`Pembaruan progres ${activeReport.id} berhasil disimpan.`, 'ok', 'Progres Disimpan')
+      setActiveReport(null)
+    }finally{
+      setSubmitting(false)
     }
-    if(toast) toast(`Pembaruan progres ${activeReport.id} berhasil disimpan.`, 'ok', 'Progres Disimpan')
-    setActiveReport(null)
   }
 
   const handleMarkResolved=async()=>{
-    if(!activeReport) return
-    if(resolveReport){
-      const res=await resolveReport(activeReport,decisionType,progressNote)
-      if(!res?.ok) return
-    }else{
-      up('reports',a=>(a||[]).map(r=>r.id===activeReport.id?{
-        ...r,
-        st:'Selesai',
-        progress:'Selesai & Kondisi Aset Dipulihkan',
-        decision:'Kasus dinyatakan selesai oleh Kepala Lab'
-      }:r))
+    if(!activeReport||submitting) return
+    setSubmitting(true)
+    try{
+      if(resolveReport){
+        const res=await resolveReport(activeReport,decisionType,progressNote)
+        if(!res?.ok) return
+      }else{
+        up('reports',a=>(a||[]).map(r=>r.id===activeReport.id?{
+          ...r,
+          st:'Selesai',
+          progress:'Selesai & Kondisi Aset Dipulihkan',
+          decision:'Kasus dinyatakan selesai oleh Kepala Lab'
+        }:r))
+      }
+      if(toast) toast(`Laporan ${activeReport.id} dinyatakan selesai.`, 'ok', 'Kasus Selesai')
+      setActiveReport(null)
+    }finally{
+      setSubmitting(false)
     }
-    if(toast) toast(`Laporan ${activeReport.id} dinyatakan selesai.`, 'ok', 'Kasus Selesai')
-    setActiveReport(null)
   }
 
   const tabCounts=useMemo(()=>{
@@ -271,11 +288,11 @@ export default function Laporan({store:{s,up,toast,createReport,updateReportProg
           maxWidth="max-w-md"
           footer={
             <div className="flex gap-3">
-              <Btn v="ghost" className="flex-1 min-h-[44px]" onClick={()=>setCreateModal(false)}>
+              <Btn v="ghost" className="flex-1 min-h-[44px]" disabled={submitting} onClick={()=>setCreateModal(false)}>
                 Batal
               </Btn>
-              <Btn className="flex-1 min-h-[44px]" onClick={handleCreate}>
-                Kirim Laporan
+              <Btn className="flex-1 min-h-[44px]" disabled={submitting} onClick={handleCreate}>
+                {submitting?'Mengirim...':'Kirim Laporan'}
               </Btn>
             </div>
           }
@@ -365,11 +382,11 @@ export default function Laporan({store:{s,up,toast,createReport,updateReportProg
               </Btn>
             ):(
               <div className="flex gap-2.5">
-                <Btn v="ghost" className="flex-1 min-h-[44px]" onClick={handleSaveProgress}>
-                  Simpan Progres
+                <Btn v="ghost" className="flex-1 min-h-[44px]" disabled={submitting} onClick={handleSaveProgress}>
+                  {submitting?'Menyimpan...':'Simpan Progres'}
                 </Btn>
-                <Btn v="ok" className="flex-1 min-h-[44px]" onClick={handleMarkResolved}>
-                  Tandai Selesai
+                <Btn v="ok" className="flex-1 min-h-[44px]" disabled={submitting} onClick={handleMarkResolved}>
+                  {submitting?'Memproses...':'Tandai Selesai'}
                 </Btn>
               </div>
             )

@@ -37,6 +37,7 @@ export default function Pengembalian({store:{s,up,toast,completeReturn}}){
   const [kondisiMasuk,setKondisiMasuk]=useState('baik')
   const [condNotes,setCondNotes]=useState(DEFAULT_QC_NOTES.baik)
   const [scanModal,setScanModal]=useState(false)
+  const [submitting,setSubmitting]=useState(false)
 
   const fineLate=Number.isFinite(Number(s.settings?.fineLate))?Number(s.settings.fineLate):5000
   const fineLost=Number.isFinite(Number(s.settings?.fineLost))?Number(s.settings.fineLost):150000
@@ -105,51 +106,56 @@ export default function Pengembalian({store:{s,up,toast,completeReturn}}){
   }
 
   const handleFinish=useCallback(async()=>{
-    if(!activeModal) return
-    if(completeReturn){
-      const res=await completeReturn({
-        activeModal,
-        days,
-        lost,
-        condNotes,
-        kondisiMasuk,
-        actualReturnDate
-      })
-      if(!res?.ok) return
-    }else{
-      const isLate=totalFine>0||days>0
-      const finalCond=isAutoOrStaleNote(condNotes)?(DEFAULT_QC_NOTES[kondisiMasuk]||DEFAULT_QC_NOTES.baik):condNotes.trim()
+    if(!activeModal||submitting) return
+    setSubmitting(true)
+    try{
+      if(completeReturn){
+        const res=await completeReturn({
+          activeModal,
+          days,
+          lost,
+          condNotes,
+          kondisiMasuk,
+          actualReturnDate
+        })
+        if(!res?.ok) return
+      }else{
+        const isLate=totalFine>0||days>0
+        const finalCond=isAutoOrStaleNote(condNotes)?(DEFAULT_QC_NOTES[kondisiMasuk]||DEFAULT_QC_NOTES.baik):condNotes.trim()
 
-      up('returns',a=>(a||[]).map(r=>r.id===activeModal.id?{
-        ...r,
-        st:'Selesai',
-        isLate:isLate,
-        daysLate:days,
-        lostCount:lost,
-        kondisiMasuk,
-        actualReturnDate,
-        fine:totalFine,
-        cond:finalCond,
-        back:`Kembali ${new Date(actualReturnDate+'T00:00:00').toLocaleDateString('id-ID')} (Diverifikasi)`
-      }:r))
+        up('returns',a=>(a||[]).map(r=>r.id===activeModal.id?{
+          ...r,
+          st:'Selesai',
+          isLate:isLate,
+          daysLate:days,
+          lostCount:lost,
+          kondisiMasuk,
+          actualReturnDate,
+          fine:totalFine,
+          cond:finalCond,
+          back:`Kembali ${new Date(actualReturnDate+'T00:00:00').toLocaleDateString('id-ID')} (Diverifikasi)`
+        }:r))
 
-      // T01 / B04: Hubungkan peminjaman terkait saat pengembalian selesai
-      if(activeModal.loanId){
-        up('loans',loans=>(loans||[]).map(l=>l.id===activeModal.loanId?{
-          ...l,
-          st:'Kembali',
-          returnId:activeModal.id,
-          note:`Alat telah dikembalikan (${new Date(actualReturnDate+'T00:00:00').toLocaleDateString('id-ID')}) • Berita Acara ${activeModal.id}`
-        }:l))
+        // T01 / B04: Hubungkan peminjaman terkait saat pengembalian selesai
+        if(activeModal.loanId){
+          up('loans',loans=>(loans||[]).map(l=>l.id===activeModal.loanId?{
+            ...l,
+            st:'Kembali',
+            returnId:activeModal.id,
+            note:`Alat telah dikembalikan (${new Date(actualReturnDate+'T00:00:00').toLocaleDateString('id-ID')}) • Berita Acara ${activeModal.id}`
+          }:l))
+        }
       }
-    }
 
-    if(toast) toast(`Pengembalian ${activeModal.id} (${activeModal.tool}) selesai diverifikasi. ${totalFine>0?`Denda: ${rp(totalFine)}`:''}`, 'ok', 'Pengembalian Selesai')
-    setActiveModal(null)
-    setDays(0)
-    setLost(0)
-    setKondisiMasuk('baik')
-  },[activeModal,completeReturn,days,lost,condNotes,kondisiMasuk,actualReturnDate,totalFine,up,toast])
+      if(toast) toast(`Pengembalian ${activeModal.id} (${activeModal.tool}) selesai diverifikasi. ${totalFine>0?`Denda: ${rp(totalFine)}`:''}`, 'ok', 'Pengembalian Selesai')
+      setActiveModal(null)
+      setDays(0)
+      setLost(0)
+      setKondisiMasuk('baik')
+    }finally{
+      setSubmitting(false)
+    }
+  },[activeModal,completeReturn,days,lost,condNotes,kondisiMasuk,actualReturnDate,submitting,totalFine,up,toast])
 
   const handleQuickScanSimulate=useCallback((ret)=>{
     setScanModal(false)
@@ -359,12 +365,12 @@ export default function Pengembalian({store:{s,up,toast,completeReturn}}){
           maxWidth="max-w-md"
           footer={
             <div className="flex gap-3">
-              <Btn v="ghost" className="flex-1 min-h-[44px]" onClick={()=>setActiveModal(null)}>
+              <Btn v="ghost" className="flex-1 min-h-[44px]" disabled={submitting} onClick={()=>setActiveModal(null)}>
                 {isFinished ? 'Tutup Berita Acara' : 'Batal'}
               </Btn>
               {!isFinished && (
-                <Btn className="flex-1 min-h-[44px]" onClick={handleFinish}>
-                  Selesaikan Pengembalian
+                <Btn className="flex-1 min-h-[44px]" disabled={submitting} onClick={handleFinish}>
+                  {submitting ? 'Menyimpan...' : 'Selesaikan Pengembalian'}
                 </Btn>
               )}
             </div>

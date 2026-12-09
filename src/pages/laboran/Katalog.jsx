@@ -12,6 +12,7 @@ export default function Katalog({store:{s,up,toast,createAssetGroup,dbReady,isLo
   const [cat,setCat]=useState('Semua')
   const [page,setPage]=useState(1)
   const [add,setAdd]=useState(false)
+  const [submitting,setSubmitting]=useState(false)
   const [qrAsset,setQrAsset]=useState(null)
   const [qrUnitCode,setQrUnitCode]=useState('')
   const [form,setForm]=useState({name:'',code:'',loc:'',cat:'Alat Ukur',stock:1,spec:''})
@@ -33,6 +34,7 @@ export default function Katalog({store:{s,up,toast,createAssetGroup,dbReady,isLo
   },[page,pageCount])
 
   const handleSave=async()=>{
+    if(submitting) return
     const newErrors={}
     if(!form.name.trim()) newErrors.name='Nama alat wajib diisi.'
     if(!form.code.trim()) newErrors.code='Kode aset unik wajib diisi (misal: ELK-OSC-002).'
@@ -47,29 +49,34 @@ export default function Katalog({store:{s,up,toast,createAssetGroup,dbReady,isLo
     }
 
     setErrors({})
-    if(createAssetGroup){
-      const res=await createAssetGroup(form)
-      if(!res?.ok) return
-    }else{
-      const newAsset={
-        code:form.code.trim().toUpperCase(),
-        name:form.name.trim(),
-        cat:form.cat,
-        loc:form.loc.trim(),
-        stock:stockNum,
-        cond:'Baik',
-        st:stockNum>3?'Tersedia':stockNum>0?'Terbatas':'Dipinjam',
-        spec:form.spec.trim()||'Spesifikasi standar laboratorium.',
-        accessories:['Kabel Power Standard','Buku Petunjuk'],
-        rules:'Patuhi SOP keselamatan kerja laboratorium.'
+    setSubmitting(true)
+    try{
+      if(createAssetGroup){
+        const res=await createAssetGroup(form)
+        if(!res?.ok) return
+      }else{
+        const newAsset={
+          code:form.code.trim().toUpperCase(),
+          name:form.name.trim(),
+          cat:form.cat,
+          loc:form.loc.trim(),
+          stock:stockNum,
+          cond:'Baik',
+          st:stockNum>3?'Tersedia':stockNum>0?'Terbatas':'Dipinjam',
+          spec:form.spec.trim()||'Spesifikasi standar laboratorium.',
+          accessories:['Kabel Power Standard','Buku Petunjuk'],
+          rules:'Patuhi SOP keselamatan kerja laboratorium.'
+        }
+        up('assets',a=>[newAsset,...(a||[])])
       }
-      up('assets',a=>[newAsset,...(a||[])])
+
+      if(toast) toast(`Aset ${form.name.trim()} (${form.code.trim().toUpperCase()}) berhasil ditambahkan.`, 'ok', 'Aset Tersimpan')
+
+      setAdd(false)
+      setForm({name:'',code:'',loc:'',cat:'Alat Ukur',stock:1,spec:''})
+    }finally{
+      setSubmitting(false)
     }
-
-    if(toast) toast(`Aset ${form.name.trim()} (${form.code.trim().toUpperCase()}) berhasil ditambahkan.`, 'ok', 'Aset Tersimpan')
-
-    setAdd(false)
-    setForm({name:'',code:'',loc:'',cat:'Alat Ukur',stock:1,spec:''})
   }
 
   const handleResetFilter=useCallback(()=>{
@@ -196,11 +203,11 @@ export default function Katalog({store:{s,up,toast,createAssetGroup,dbReady,isLo
           maxWidth="max-w-lg"
           footer={
             <div className="flex gap-3">
-              <Btn v="ghost" className="flex-1 min-h-[44px]" onClick={()=>setAdd(false)}>
+              <Btn v="ghost" className="flex-1 min-h-[44px]" disabled={submitting} onClick={()=>setAdd(false)}>
                 Batal
               </Btn>
-              <Btn className="flex-1 min-h-[44px]" onClick={handleSave}>
-                Simpan Aset Baru
+              <Btn className="flex-1 min-h-[44px]" disabled={submitting} onClick={handleSave}>
+                {submitting?'Menyimpan...':'Simpan Aset Baru'}
               </Btn>
             </div>
           }

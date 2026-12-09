@@ -30,6 +30,7 @@ export default function MhsRiwayatKendala({store:{s,up,addNotification,toast,cre
   const [activeTab,setActiveTab]=useState('returns')
   const [q,setQ]=useState('')
   const [reportModal,setReportModal]=useState(false)
+  const [submitting,setSubmitting]=useState(false)
   const [formErrors,setFormErrors]=useState({})
 
   const student=useMemo(()=>s.auth?.name
@@ -65,6 +66,7 @@ export default function MhsRiwayatKendala({store:{s,up,addNotification,toast,cre
   const activeReports=useMemo(()=>myReports.filter(r=>r.st!=='Selesai').length,[myReports])
 
   const handleCreateReport=useCallback(async()=>{
+    if(submitting) return
     const errors={}
     if(!form.description.trim()){
       errors.description='Mohon isi uraian kronologi dan detail kendala yang dialami.'
@@ -80,32 +82,37 @@ export default function MhsRiwayatKendala({store:{s,up,addNotification,toast,cre
     const selectedAsset=(s.assets||[]).find(a=>a.code===form.toolCode)||{name:'Peralatan Lab',code:form.toolCode}
     let newReportId=`#LKP-${Date.now()}`
 
-    if(createReport){
-      const res=await createReport({
-        toolCode:selectedAsset.code,
-        toolName:selectedAsset.name,
-        issueType:form.issueType,
-        severity:form.severity,
-        description:form.description.trim(),
-        idDetailKembali:form.idDetailKembali||null,
-        reporter:{id_pengguna:student.id_pengguna,name:student.name,nim:student.nim,meta:`NIM: ${student.nim} • Mahasiswa`}
+    setSubmitting(true)
+    try{
+      if(createReport){
+        const res=await createReport({
+          toolCode:selectedAsset.code,
+          toolName:selectedAsset.name,
+          issueType:form.issueType,
+          severity:form.severity,
+          description:form.description.trim(),
+          idDetailKembali:form.idDetailKembali||null,
+          reporter:{id_pengguna:student.id_pengguna,name:student.name,nim:student.nim,meta:`NIM: ${student.nim} • Mahasiswa`}
+        })
+        if(!res?.ok) return
+        if(res.id) newReportId=res.id
+      }
+
+      if(toast) toast(`Laporan kendala ${newReportId} berhasil dikirim ke antrean Laboran.`, 'ok', 'Laporan Terkirim')
+
+      setReportModal(false)
+      setForm({
+        toolCode:s.assets?.[0]?.code||'',
+        idDetailKembali:'',
+        issueType:'Kerusakan Komponen / Retak Fisik',
+        severity:'Sedang',
+        description:''
       })
-      if(!res?.ok) return
-      if(res.id) newReportId=res.id
+      setActiveTab('reports')
+    }finally{
+      setSubmitting(false)
     }
-
-    if(toast) toast(`Laporan kendala ${newReportId} berhasil dikirim ke antrean Laboran.`, 'ok', 'Laporan Terkirim')
-
-    setReportModal(false)
-    setForm({
-      toolCode:s.assets?.[0]?.code||'',
-      idDetailKembali:'',
-      issueType:'Kerusakan Komponen / Retak Fisik',
-      severity:'Sedang',
-      description:''
-    })
-    setActiveTab('reports')
-  },[createReport,form,s.assets,student,toast])
+  },[createReport,form,s.assets,student,submitting,toast])
 
   // Filtered lists
   const filteredReturns=useMemo(()=>myReturns.filter(r=>
@@ -388,11 +395,11 @@ export default function MhsRiwayatKendala({store:{s,up,addNotification,toast,cre
           maxWidth="max-w-lg"
           footer={
             <div className="flex gap-3">
-              <Btn v="ghost" className="flex-1 min-h-[44px]" onClick={()=>setReportModal(false)}>
+              <Btn v="ghost" className="flex-1 min-h-[44px]" disabled={submitting} onClick={()=>setReportModal(false)}>
                 Batal
               </Btn>
-              <Btn className="flex-1 min-h-[44px]" onClick={handleCreateReport}>
-                Kirim Laporan
+              <Btn className="flex-1 min-h-[44px]" disabled={submitting} onClick={handleCreateReport}>
+                {submitting?'Mengirim...':'Kirim Laporan'}
               </Btn>
             </div>
           }
